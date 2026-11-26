@@ -1,0 +1,71 @@
+# Build plan: Companion
+
+**Primary goal:** He unlocks his S23 Ultra and one glance at the pet tells him what he'd otherwise open five apps to check (the apps he's about to use, orders/market/portfolio/messages, forgotten tasks), and he can tell it to do things, all without anything leaving the phone.
+
+Approved 2026-11-26 ("yes to all 8"). Each phase should be doable in a fresh session using CLAUDE.md + this file.
+Rules that apply to every phase: no INTERNET permission (CI enforces it), battery first (event-driven, nothing polling), ask him before building each phase.
+
+---
+
+## Phase 1: Docs check
+**How this serves the primary goal:** Every later phase leans on Android 14 APIs and the 270M model's format; getting them wrong means rebuilding.
+
+- **What:** Confirm from official docs, with sources: `RoleManager.ROLE_ASSISTANT` / `VoiceInteractionService` (default assistant + side key on One UI 6.1), `AppWidgetHost` (hosting other apps' widgets), `NotificationListenerService`, `AccessibilityService` limits on Android 14, `TYPE_APPLICATION_OVERLAY` bubble, `UsageStatsManager` (predicting apps), `AlarmManager.setExactAndAllowWhileIdle` + `SCHEDULE_EXACT_ALARM`. Plus the 270M Mobile Actions model's input/output format and its Android runtime.
+- **Output:** `docs/apis.md`, an "Allowed APIs" list with links, plus "doesn't exist / deprecated" notes.
+- **Verify:** Every API in the list has a doc link; open questions from handoff section 12 (side key, Kite/Amazon widgets) answered or marked "test on phone".
+- **Guard:** Don't write app code in this phase. It's heavy research, so ask before starting.
+
+## Phase 2: Scaffold ✅ (2026-11-26)
+**How this serves the primary goal:** A repo that builds an installable APK in the cloud is the base for everything else.
+
+- **Done:** CLAUDE.md, docs, `.github/workflows/build.yml`, Android 14 Compose skeleton, INTERNET stripped in the manifest and checked in CI.
+- **Verify:** `./gradlew assembleDebug` passes; `aapt2 dump permissions` shows no INTERNET; Actions run is green and has the APK artifact.
+
+## Phase 3: Action list + confirm card
+**How this serves the primary goal:** "Does tasks on command" needs a fixed list of what the pet can do, and calls/messages must never fire by mistake.
+
+- **What:** `docs/actions.md`: each action (reminder, timer, alarm, open app, call, message, calendar event, settings toggles, files) with its parameters, the Android intent/API it maps to (from Phase 1), and whether it needs a confirm card. Design the one-tap confirm card for calls/messages.
+- **Verify:** Every action maps to an API from `docs/apis.md`; he approves the list.
+- **Guard:** No action that automates passwords, banking or payments.
+
+## Phase 4: Test list
+**How this serves the primary goal:** About 50 real commands from his week are the yardstick for the rules brain and the model.
+
+- **What:** `docs/test-commands.md`: about 50 commands he'd actually say (clinic until 4pm, gym 7:30-9am, Kite, Amazon, WhatsApp, screener), each with the expected action + parameters.
+- **Verify:** He confirms they sound like him; each maps to an action in `docs/actions.md`.
+
+## Phase 5: Rules brain
+**How this serves the primary goal:** Simple commands should work instantly with zero model cost or battery.
+
+- **What:** A Kotlin command parser for the simple cases (timers, alarms, open X, call X), with unit tests driven by `docs/test-commands.md`.
+- **Verify:** `./gradlew test` passes; report how many of the ~50 commands rules handle alone.
+- **Guard:** No model loaded for anything rules can handle.
+
+## Phase 6: Pet + unlock glance
+**How this serves the primary goal:** This is the thing he looks at: the pet and the catch-up screen.
+
+- **What:** Ask first: pet's name, look, character (not discussed yet). Then: pet screen (own UI, not One UI), home-screen pet widget, floating bubble, unlock glance (predicted apps from UsageStats, hosted widgets, notification-derived info, forgotten tasks). Personality that reacts to his day and grows; no needs, guilt or dying.
+- **Verify:** On his phone: unlock shows the glance; the pet only animates while visible; battery check after a day.
+- **Guard:** Widgets + passive reading only. Never open other apps to fetch data. No launcher, no Now Bar pill.
+
+## Phase 7: Model
+**How this serves the primary goal:** The commands rules can't parse need a small brain that still runs fully on the phone.
+
+- **What:** Colab notebook (`training/`) to fine-tune the 270M Mobile Actions model on data built from `docs/actions.md` + `docs/test-commands.md`; export it for the on-device runtime found in Phase 1; load on demand, unload after.
+- **Needs from him:** Hugging Face account with the model's license accepted; runs the notebook in his browser.
+- **Verify:** Accuracy on the held-out test commands; model loads, answers and unloads on the phone.
+
+## Phase 8: Build + install
+**How this serves the primary goal:** He needs it on his phone, not on GitHub.
+
+- **What:** A release signing key stored as a GitHub secret (so updates install over each other); a short install guide for the S23: allow the install, pause Auto Blocker, "Allow restricted settings" for accessibility, add to "Never sleeping apps", set as default digital assistant.
+- **Verify:** He installs from the Actions artifact and an update installs without uninstalling.
+
+## Phase 9: Verify
+**How this serves the primary goal:** Proves he can actually stop opening five apps.
+
+- Run the ~50 commands on his phone; check the glance after unlock across a normal day; check battery use in Samsung's battery settings; re-run the INTERNET check on the release APK.
+
+---
+
+**Not now:** wake word · launcher / home-screen replacement · Now Bar pill · Play Store · selling · active fetching from other apps.
