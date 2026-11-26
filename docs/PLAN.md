@@ -21,14 +21,14 @@ Rules that apply to every phase: no INTERNET permission (CI enforces it), batter
 - **Done:** CLAUDE.md, docs, `.github/workflows/build.yml`, Android 14 Compose skeleton, INTERNET stripped in the manifest and checked in CI.
 - **Verify:** `./gradlew assembleDebug` passes; `aapt2 dump permissions` shows no INTERNET; Actions run is green and has the APK artifact.
 
-## Phase 3: Action list + confirm card
+## Phase 3: Action list + confirm card ✅ (2026-11-26, see docs/actions.md)
 **How this serves the primary goal:** "Does tasks on command" needs a fixed list of what the pet can do, and calls/messages must never fire by mistake.
 
 - **What:** `docs/actions.md`: each action (reminder, timer, alarm, open app, call, message, calendar event, settings toggles, files) with its parameters, the Android intent/API it maps to (from Phase 1), and whether it needs a confirm card. Design the one-tap confirm card for calls/messages.
 - **Verify:** Every action maps to an API from `docs/apis.md`; he approves the list.
 - **Guard:** No action that automates passwords, banking or payments.
 
-## Phase 4: Test list
+## Phase 4: Test list ✅ draft (2026-11-26, see docs/test-commands.md; he tunes it)
 **How this serves the primary goal:** About 50 real commands from his week are the yardstick for the rules brain and the model.
 
 - **What:** `docs/test-commands.md`: about 50 commands he'd actually say (clinic until 4pm, gym 7:30-9am, Kite, Amazon, WhatsApp, screener), each with the expected action + parameters.
