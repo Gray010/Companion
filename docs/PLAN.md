@@ -7,7 +7,7 @@ Rules that apply to every phase: no INTERNET permission (CI enforces it), batter
 
 ---
 
-## Phase 1: Docs check
+## Phase 1: Docs check ✅ (2026-11-26, see docs/apis.md)
 **How this serves the primary goal:** Every later phase leans on Android 14 APIs and the 270M model's format; getting them wrong means rebuilding.
 
 - **What:** Confirm from official docs, with sources: `RoleManager.ROLE_ASSISTANT` / `VoiceInteractionService` (default assistant + side key on One UI 6.1), `AppWidgetHost` (hosting other apps' widgets), `NotificationListenerService`, `AccessibilityService` limits on Android 14, `TYPE_APPLICATION_OVERLAY` bubble, `UsageStatsManager` (predicting apps), `AlarmManager.setExactAndAllowWhileIdle` + `SCHEDULE_EXACT_ALARM`. Plus the 270M Mobile Actions model's input/output format and its Android runtime.
