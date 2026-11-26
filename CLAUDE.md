@@ -102,3 +102,6 @@ The build plan is `docs/PLAN.md`.
 | Statement of intent (sections 1 + 6) accepted; the 8-step plan in docs/PLAN.md approved | User said "yes to all 8" |
 | All five setup parts done at once: repo, CLAUDE.md, docs, Actions workflow, Android 14 skeleton | User's call |
 | Android SDK installed in the cloud session (env "companion" allows dl.google.com) so builds are checked before pushing | User approved |
+| Pet: Boo, a cute little furry robot cat; soft 2D; cream fur with sky-blue panels/eyes; chill + sassy; renamable in the app | User's picks (2026-11-26) |
+| Step 6 split into 6a Boo + talk, 6b unlock glance, 6c home widget, 6d bubble + default assistant | Claude's proposal, user said "go 6a" |
+| Merge each finished step straight into main | User: "merge it directly" |
