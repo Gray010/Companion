@@ -101,6 +101,7 @@ private fun PetScreen(actions: Actions, initialName: String, onRename: (String) 
             name, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink,
             modifier = Modifier.clickable(onClickLabel = "Rename") { renaming = true }.padding(8.dp),
         )
+        TextButton(onClick = { ask("what did i miss") }) { Text("Catch up", color = SkyDeep) }
         Spacer(Modifier.weight(1f))
         SpeechBubble(reply.text)
         Boo(reply.mood, name, Modifier.size(280.dp))

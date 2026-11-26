@@ -1,0 +1,6 @@
+<resources>
+    <!-- Black from the first frame, so the catch-up never flashes white. -->
+    <style name="Glance" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

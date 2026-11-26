@@ -64,7 +64,7 @@ class Actions(private val ctx: Context) {
                 "brightness" -> brightness(p.getValue("level") == "up")
                 "open_setting" -> setting(p.getValue("setting"))
                 "play_media" -> media(p.getValue("command"))
-                "show_glance" -> Reply("The catch-up screen lands in the next update. Patience, human.", Mood.Sassy)
+                "show_glance" -> start(Intent(ctx, GlanceActivity::class.java), "Here's what you missed.")
                 else -> Reply("I know that one, but my paws can't do it yet.")
             }
         } catch (e: SecurityException) {
