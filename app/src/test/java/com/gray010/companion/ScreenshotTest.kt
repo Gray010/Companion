@@ -36,10 +36,10 @@ class ScreenshotTest {
     private fun items(vararg t: Pair<String, String>) = t.map { HaloItem(it.first, it.second, "12 min ago") }
 
     private val busy = GlanceState(
-        line = "WhatsApp and 3 others: 9 things. Plus 2 tasks you forgot.",
+        line = "Since 2:10 pm: WhatsApp and 3 others, 9 things. Plus 2 tasks you forgot. Kite's green.",
         halos = listOf(
             Halo("wa", "WhatsApp", wa, androidx.compose.ui.graphics.Color(0xFF3DF08A), items("Mom" to "Call me after clinic", "Tutors group" to "Rahul: batch timing?", "Mom" to "Bring dahi", "Priya" to "Sent the fees list", "Tutors group" to "Neha: ok")),
-            Halo("kite", "Kite", kite, androidx.compose.ui.graphics.Color(0xFFFF7A50), items("Order executed" to "Bought 5 HDFCBANK @ 1,642.10"), hasWidget = true),
+            Halo("kite", "Kite", kite, androidx.compose.ui.graphics.Color(0xFF4BE08F), items("Order executed" to "Bought 5 HDFCBANK @ 1,642.10"), hasWidget = true, note = "Today +₹1,240.50"),
             Halo("amz", "Amazon", amazon, androidx.compose.ui.graphics.Color(0xFFFFB13D), items("Arriving today" to "Probe covers, by 8 pm")),
             Halo("tg", "Telegram", tg, androidx.compose.ui.graphics.Color(0xFF5CC8FF), items("Screener" to "3 new breakouts: TATAPOWER, IRCTC, LT", "Screener" to "RSI alert: INFY")),
             Halo("tasks", "Tasks", null, BooBlue, items("Renew clinic license" to "", "Reply to tutor applications" to ""), HaloKind.Tasks),
@@ -49,8 +49,17 @@ class ScreenshotTest {
     )
 
     @Test fun glanceBusy() {
-        compose.setContent { GlanceScreen(busy, Mood.Happy, "Boo", GlanceActions()) }
+        compose.setContent { GlanceScreen(busy, Mood.Happy, "Boo", GlanceActions(), reduceMotion = true) } // static frame = the settled layout
         compose.onRoot().captureRoboImage("build/screens/glance-busy.png")
+    }
+
+    @Test fun glanceOverflow() {
+        val extra = listOf(
+            Halo("gm", "Gmail", icon(0xFFEA4335.toInt()), androidx.compose.ui.graphics.Color(0xFFFF6B5E), items("ADA" to "Standards of Care 2027 published")),
+            Halo("cal", "Calendar", icon(0xFF4285F4.toInt()), androidx.compose.ui.graphics.Color(0xFF7FB0FF), items("Lecture" to "Saturday 10:00")),
+        )
+        compose.setContent { GlanceScreen(GlanceState(busy.line, busy.halos + extra, busy.upNext, true), Mood.Happy, "Boo", GlanceActions(), reduceMotion = true) }
+        compose.onRoot().captureRoboImage("build/screens/glance-overflow.png")
     }
 
     @Test fun glanceQuiet() {

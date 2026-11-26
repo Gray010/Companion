@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -52,6 +53,7 @@ class GlanceActivity : ComponentActivity() {
     private val widgets by lazy { AppWidgetManager.getInstance(this) }
     private var state by mutableStateOf(GlanceState("", emptyList(), emptyList(), true))
     private var pendingWidget: Pair<String, Int>? = null // (package, widget id) while he approves/configures it
+    private val readers = HashMap<String, AppWidgetHostView>() // off-screen widget views we read text from (Kite's P&L)
 
     private val bindWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val (pkg, id) = pendingWidget ?: return@registerForActivityResult
@@ -62,6 +64,13 @@ class GlanceActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         val name = prefs.getString("name", "Boo") ?: "Boo"
+        // He may have turned animations off in Developer options / Accessibility: respect it.
+        val reduceMotion = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        // Read pinned widgets once before the host starts listening, so their current content lands in these views.
+        prefs.all.keys.filter { it.startsWith("widget:") }.forEach { key ->
+            val id = prefs.getInt(key, 0)
+            widgets.getAppWidgetInfo(id)?.let { readers[key.removePrefix("widget:")] = host.createView(applicationContext, id, it) }
+        }
         setContent {
             GlanceScreen(
                 state,
@@ -75,6 +84,7 @@ class GlanceActivity : ComponentActivity() {
                     askUsageAccess = { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
                     widget = { halo -> WidgetSlot(halo.key) },
                 ),
+                reduceMotion = reduceMotion,
             )
         }
     }
@@ -84,15 +94,24 @@ class GlanceActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        val lastLook = prefs.getLong("lastLookAt", 0)
+        since = lastLook.takeIf { System.currentTimeMillis() - it < 20 * 3_600_000L }?.let {
+            java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a")).lowercase()
+        }
         prefs.edit().putLong("lastLookAt", System.currentTimeMillis()).apply()
         getSystemService(NotificationManager::class.java).cancel(BooNotifications.NOTE_ID)
         state = load()
+        // Widgets may deliver their content a moment after the host starts listening; read again once.
+        window.decorView.postDelayed({ if (!isFinishing) state = load() }, 1500)
     }
+
+    private var since: String? = null
 
     // ---- gathering ----
 
     private fun load(): GlanceState {
         val halos = mutableListOf<Halo>()
+        var kitePnl: Glance.Money? = null
         val access = getSystemService(NotificationManager::class.java)
             .isNotificationListenerAccessGranted(ComponentName(this, BooNotifications::class.java))
         if (!access) {
@@ -117,14 +136,17 @@ class GlanceActivity : ComponentActivity() {
                     sbn.notification.contentIntent?.let { pi -> { send(pi) } },
                 )
             }
-            halos += Halo(pkg, label(pkg), bmp.asImageBitmap(), tintOf(bmp), items, hasWidget = pkg in pinned)
+            val pnl = readers[pkg]?.let { Glance.todayPnl(texts(it)) }
+            if (pnl != null) kitePnl = pnl
+            val tint = when { pnl == null -> tintOf(bmp); pnl.up -> Gain; else -> Loss }
+            halos += Halo(pkg, label(pkg), bmp.asImageBitmap(), tint, items, hasWidget = pkg in pinned, note = pnl?.let { "Today ${it.text}" })
         }
         val tasks = prefs.getString("tasks", "").orEmpty().lines().filter { it.isNotBlank() }
         if (tasks.isNotEmpty()) halos += Halo("tasks", "Tasks", null, BooBlue, tasks.map { HaloItem(it, "", "") }, HaloKind.Tasks)
 
         val news = halos.filter { it.kind == HaloKind.App && it.items.isNotEmpty() }.sortedByDescending { it.items.size }.map { it.label to it.items.size }
         val usage = hasUsageAccess()
-        return GlanceState(Glance.line(news, tasks.size), halos, if (usage) upNext() else emptyList(), usage)
+        return GlanceState(Glance.line(news, tasks.size, kitePnl, since), halos, if (usage) upNext() else emptyList(), usage)
     }
 
     private fun upNext(): List<UpNextApp> {
@@ -172,7 +194,7 @@ class GlanceActivity : ComponentActivity() {
         if (info != null) {
             Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                 AndroidView(
-                    factory = { ctx -> host.createView(ctx, id, info).apply { layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) } },
+                    factory = { ctx -> host.createView(ctx, id, info).also { readers[pkg] = it }.apply { layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) } },
                     modifier = Modifier.fillMaxWidth().height(maxOf(info.minHeight / resources.displayMetrics.density, 110f).dp),
                 )
                 TextButton(onClick = { host.deleteAppWidgetId(id); prefs.edit().remove("widget:$pkg").apply(); state = load() }) {
@@ -215,16 +237,27 @@ class GlanceActivity : ComponentActivity() {
     private fun keepWidget(pkg: String, id: Int) {
         prefs.getInt("widget:$pkg", 0).takeIf { it != 0 && it != id }?.let(host::deleteAppWidgetId)
         prefs.edit().putInt("widget:$pkg", id).apply()
+        widgets.getAppWidgetInfo(id)?.let { readers[pkg] = host.createView(applicationContext, id, it) }
         pendingWidget = null
         state = load()
     }
 
     // ---- helpers ----
 
+    /** Visible texts of a widget in reading order (depth-first). */
+    private fun texts(v: android.view.View): List<String> = when (v) {
+        is android.widget.TextView -> if (v.visibility == android.view.View.VISIBLE) listOf(v.text.toString()) else emptyList()
+        is ViewGroup -> (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
+        else -> emptyList()
+    }
+
     private fun label(pkg: String) = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
 
     private companion object { const val CONFIGURE = 41 }
 }
+
+private val Gain = Color(0xFF4BE08F)
+private val Loss = Color(0xFFFF6B6B)
 
 private fun Drawable.toBitmap(px: Int): Bitmap {
     val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
