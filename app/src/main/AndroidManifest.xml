@@ -27,8 +27,8 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_boo"
-        android:roundIcon="@drawable/ic_boo"
+        android:icon="@drawable/ic_boo_art"
+        android:roundIcon="@drawable/ic_boo_art"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">

@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.gray010.companion.brain.Rules
 import kotlinx.coroutines.delay
 
-private val Paper = Color(0xFFFBF7F0)
+private val Paper = Color(0xFFFEF8EE) // matches the background of his Boo art
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,7 +103,7 @@ private fun PetScreen(actions: Actions, initialName: String, onRename: (String) 
         )
         Spacer(Modifier.weight(1f))
         SpeechBubble(reply.text)
-        Boo(reply.mood, name, Modifier.size(240.dp))
+        Boo(reply.mood, name, Modifier.size(280.dp))
         Spacer(Modifier.weight(1f))
 
         if (reply.confirm.isNotEmpty()) {
