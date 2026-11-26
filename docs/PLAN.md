@@ -34,7 +34,7 @@ Rules that apply to every phase: no INTERNET permission (CI enforces it), batter
 - **What:** `docs/test-commands.md`: about 50 commands he'd actually say (clinic until 4pm, gym 7:30-9am, Kite, Amazon, WhatsApp, screener), each with the expected action + parameters.
 - **Verify:** He confirms they sound like him; each maps to an action in `docs/actions.md`.
 
-## Phase 5: Rules brain
+## Phase 5: Rules brain ✅ (2026-11-26, 30 of 54 test commands handled without the model)
 **How this serves the primary goal:** Simple commands should work instantly with zero model cost or battery.
 
 - **What:** A Kotlin command parser for the simple cases (timers, alarms, open X, call X), with unit tests driven by `docs/test-commands.md`.
