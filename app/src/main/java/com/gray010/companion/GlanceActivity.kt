@@ -24,7 +24,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.imePadding
@@ -99,7 +98,6 @@ class GlanceActivity : ComponentActivity() {
                 scrimColor = Scrim,
                 dragHandle = null, // drawn by CatchUp to the comp's size
                 contentWindowInsets = { WindowInsets(0) },
-                modifier = Modifier.border(1.dp, SheetEdge, SheetShape),
             ) {
                 CatchUp(
                     state, tab, { tab = it }, reply, name,
