@@ -107,3 +107,4 @@ The build plan is `docs/PLAN.md`.
 | Merge each finished step straight into main | User: "merge it directly" |
 | Actions: Boo shows a confirm card and asks before every action until the brain is trained; revisit auto-run after step 7 | User: "Ask and show for now, until its trained" (2026-11-27) |
 | Skills live in the repo (`.claude/skills/`, grouped by folder prefix ml-/control-/widget-/background-/perf-/light-/ui-/core-; index in README.md, sources in SOURCES.md), not the claude.ai account | User: "We will use them from Github only" |
+| Boo animation (later): no Rive rigger; we build it ourselves. Procedural and mood-driven, reacts to his day, never repeating loops; animate only while visible | User (2026-11-27): "we will have to do it ourselves ... it needs to have its own movement and feel alive" |
