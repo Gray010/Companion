@@ -87,3 +87,4 @@ Claude Code only loads skills one folder deep (`.claude/skills/<name>/SKILL.md`)
 - `core-testing-setup`
 - `core-footgun-scan`
 - `core-android-ci-distribution`
+- `core-security-audit` (Cloudflare: security audit of the codebase)

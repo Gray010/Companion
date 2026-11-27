@@ -75,3 +75,4 @@ Copied unchanged on 2026-11-27 (markdown only, scanned: no scripts or network ca
 - android-ci-distribution: https://github.com/jh0per/AndroidSkills (MIT)
 - android-accessibility: https://github.com/new-silvermoon/awesome-android-agent-skills (Apache)
 - rive-rigging-components: https://github.com/rogergmg/rive-rigging-components (MIT)
+- security-audit: https://github.com/cloudflare/security-audit-skill @c1c8a8c (MIT)
