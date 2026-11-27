@@ -1,0 +1,24 @@
+<html><head><link rel=stylesheet href=base.css><style>
+.sheet{position:absolute;left:0;right:0;bottom:0;height:640px;background:#12171E;border-top:1px solid #2A323D;border-radius:22px 22px 0 0;box-shadow:0 -20px 50px rgba(0,0,0,.5)}
+.handle{width:36px;height:4px;border-radius:2px;background:#3A4452;margin:10px auto 6px}
+.hd{display:flex;align-items:center;gap:12px;padding:8px 16px 12px}
+.hd img{width:40px;height:40px;border-radius:20px;object-fit:cover;object-position:52% 32%;background:#0d1117}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);margin:0 16px;background:#0C1015;border:1px solid #29313C;border-radius:12px;padding:3px}
+.seg div{height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:600 13px Inter;color:#93A0B2}
+.seg .on{background:#1F2833;color:#E8EDF4}
+.grp{padding:16px 16px 4px}
+.r{display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:60px;border-bottom:1px solid #1D242E}
+.r .t{flex:1;min-width:0}.r .t b{font:600 14px Inter;display:block}.r .t span{font:400 13px Inter;color:#93A0B2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.r .m{font:500 12px Inter;color:#93A0B2;text-align:right;white-space:nowrap}
+.money{display:flex;justify-content:space-between;align-items:baseline;margin:12px 16px 0;padding:14px;background:#181E27;border:1px solid #29313C;border-radius:14px}
+
+.fl-rest{position:absolute;z-index:3;right:-34px;width:60px;height:60px;border-radius:30px 0 0 30px;background:#151B24;border:1px solid #2C3644;border-right:none;opacity:.4;display:flex;align-items:center;justify-content:flex-start;padding-left:7px}
+.fl-rest img{width:46px;height:46px;object-fit:cover;object-position:52% 32%;border-radius:23px;background:#0d1117}
+.cap{position:absolute;left:0;right:0;bottom:8px;text-align:center;font:500 11px Inter;color:#6b7686;z-index:9}
+.tag{position:absolute;z-index:9;font:600 12px Inter;color:#04121c;background:#5AB4F0;border-radius:8px;padding:4px 8px}
+.empty{text-align:center;padding:28px 24px 12px}
+.empty img{width:112px;height:112px;border-radius:56px;object-fit:cover;object-position:52% 32%;background:#0d1117}
+.empty h2{font:700 20px Inter;margin-top:14px}.empty p{font:400 14px Inter;color:#93A0B2;margin-top:6px;line-height:1.45}
+.ask{position:absolute;left:16px;right:16px;bottom:28px;height:48px;border:1px solid #29313C;background:#0C1015;border-radius:12px;display:flex;align-items:center;padding:0 14px;font:400 14px Inter;color:#93A0B2}
+.mini{display:flex;align-items:center;gap:12px;margin:0 16px;padding:12px 14px;background:#181E27;border:1px solid #29313C;border-radius:14px}
+</style></head><body><div class=app><div class=bar></div><div class=row></div><div class=row></div><div class=row></div></div><div class=dim></div><div class=fl-rest style="top:180px"><img src=../../app/src/main/res/drawable-nodpi/boo_peek.webp></div><div class=sheet><div class=handle></div><div class=hd><img src=../../app/src/main/res/drawable-nodpi/boo_peek.webp><div style="flex:1"><div style="font:700 18px Inter">Catch-up</div><div class=mut style="font:400 13px Inter">Nothing new</div></div></div><div class=seg><div class=on>All</div><div>Messages</div><div>Money</div><div>Tasks</div></div><div class=empty style="padding-bottom:18px"><h2 style="margin-top:4px">All caught up</h2><p>Nothing new since 2:10 pm.</p></div><div class=grp><span class=label>COMING UP</span></div><div class=r><div class=chk></div><div class=t><b>Call the lab</b></div><div class="m num">5:00 pm</div></div><div class=money style="margin-top:16px"><div><div class=label>KITE TODAY</div><div class="num up" style="font:700 22px Inter;margin-top:2px">+₹1,240.50</div></div><div class="mut num" style="font:500 13px Inter">updated 4:05 pm</div></div><div class=ask>Tell Boo…</div></div><div class=cap>Empty B · "All caught up" + what's coming up</div></body></html>
