@@ -62,6 +62,23 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/screens/glance-overflow.png")
     }
 
+    @Test fun brief() {
+        val state = BriefState(
+            greeting = "Good evening!",
+            booLine = "Since 2:10 pm: 9 things. Kite's green, Mom's waiting.",
+            updates = listOf(
+                BriefUpdate("WhatsApp", wa, androidx.compose.ui.graphics.Color(0xFF3DF08A), "Mom", "Call me after clinic", 3),
+                BriefUpdate("Telegram", tg, androidx.compose.ui.graphics.Color(0xFF5CC8FF), "Screener", "3 breakouts: TATAPOWER, IRCTC, LT", 2),
+                BriefUpdate("Amazon", amazon, androidx.compose.ui.graphics.Color(0xFFFFB13D), "Arriving today", "Probe covers, by 8 pm", 1),
+            ),
+            pnl = com.gray010.companion.brain.Glance.Money("+₹1,240.50", up = true),
+            reminders = listOf(BriefReminder("Call the lab", "5:00 pm"), BriefReminder("Renew clinic license", null)),
+            tip = "Clinic's done. Reply to Mom before Kite eats your evening.",
+        )
+        compose.setContent { BriefScreen(state, "Boo", BriefActions(), reduceMotion = true) }
+        compose.onRoot().captureRoboImage("build/screens/brief.png")
+    }
+
     @Test fun glanceQuiet() {
         compose.setContent { GlanceScreen(GlanceState("All quiet. Go touch grass.", emptyList(), emptyList(), usageAccess = false), Mood.Chill, "Boo", GlanceActions()) }
         compose.onRoot().captureRoboImage("build/screens/glance-quiet.png")
