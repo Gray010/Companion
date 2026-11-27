@@ -35,7 +35,7 @@ The build plan is `docs/PLAN.md`.
 3. "ask before assuming things (e.g. format, missing details) instead of guessing — does not apply to which skill to use"
 4. "always ask before doing things that use up the usage limit (e.g. heavy research, many searches, big builds)"
 5. "never use the thumbs-up emoji with him — he hates it"
-6. "in any chat about one of his projects, keep his task-board up to date without asking (add new tasks, mark finished ones done, note things waiting on someone), tagging each change as made by Claude with the chat's name" (how: section 8)
+6. (dropped 2026-11-27: "Ignore the task board"; no task-board updates)
 7. "skill check: for small tasks (quick questions, short edits) skip the skill search; for bigger tasks (documents, files, apps, research) ask first whether to check installed and uninstalled skills, then if yes check both … and tell him which fit before starting"
 8. "nothing goes out, no outbound connection" (the app)
 9. "it needs to be extremely battery and resource efficient tho"
@@ -83,13 +83,13 @@ The build plan is `docs/PLAN.md`.
 - ❌ Copying One UI's look
 - ❌ Tamagotchi-style needs/guilt
 - ❌ Cloud AI, any outbound connection
+- ❌ Task board updates (user: "Ignore the task board")
 - ❌ Expo/React Native and Appwrite (don't fit native Kotlin / no-internet)
 
 ## 8. Data & facts (exact)
 - **Phone:** Samsung S23 Ultra, 12 GB RAM, Snapdragon 8 Gen 2, One UI 6.1 / Android 14; will not update.
 - **Samsung issues:** battery killing (guide user to "Never sleeping apps"); Auto Blocker / security scan may block sideloaded APKs; Android 14 "Allow restricted settings" needed before enabling accessibility for a sideloaded app.
 - **GitHub:** account Gray010; only existing repo is Gray010/OSTRemote (fork, 2021). New repo not created yet; Claude's access may only cover existing repos.
-- **Task board:** artifact "Task board", slug 59ff00f7-f5fb-4c49-afc8-f45eed6bad4d (https://claude.ai/artifact/C7ZUnQRhsJVhtcEEu5zPSc). Read with db_list/db_query/db_get, write with db_write, always pass ifVersion for existing docs. Collections: tasks, projects, wins, log. Project ids: oet, research, diabetes, screener, laptop. Task doc: title, project (id), inbox (bool), status open|done, due YYYY-MM-DD, time "5 min"|"30 min"|"deep work", energy low|medium|high, waitingOn, waitingSince, snoozeUntil, recur "daily" + doneDates, createdAt/updatedAt (ms), addedBy "Claude", addedFrom "<chat name>"; when finishing set status done, doneBy "Claude", doneFrom "<chat name>", doneAt (ms). Also add a log doc {at, who:"Claude", from:"<chat name>", action, title}. Never delete his tasks. Priority levels: urgent, today, tomorrow, whenever. In the last chat db_list on this slug returned "not found"; the project hasn't been added yet.
 - **Reference apps (from web search, not hands-on):** Alex Offline Assistant (GitHub 5ur4jd-dev/Alex; offline, rule-based, no internet permission; blocks password/banking/payment automation), PokeClaw (on-device Gemma phone agent; simple commands run with zero LLM calls; Samsung flagged its APK as malware, false positive), Pocket-Assistant, Mias, Meow Assistant, Aide, Lafina AI, LCDPet (F-Droid, no internet permission), PetPause (floating pet overlay). No app found combining pet + no network + phone-wide control on Android.
 - **Model building block:** Google's 270M-parameter on-device function-calling model for Android "Mobile Actions", with open fine-tuning recipes.
 - **Android skills found (none installed):** ECC (affaan-m/everything-claude-code): android-clean-architecture, kotlin-patterns; rcosteira79/android-skills (most complete set); plugins KotlinSense, kotlin-lsp (code intelligence), Oh My Android (needs a Mac). Advice given: read a third-party SKILL.md before installing.
