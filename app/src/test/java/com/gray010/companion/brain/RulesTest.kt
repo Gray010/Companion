@@ -69,4 +69,12 @@ class RulesTest {
     @Test fun messagesAboutScreenshotsAreNotPayments() {
         assertEquals(null, Rules.parse("send the last screenshot to my partner on whatsapp")?.action)
     }
+
+    @Test fun everydayAlarmAndReminderPhrasings() {
+        assertEquals(Command("set_alarm", mapOf("time" to "06:00")), Rules.parse("Set an alarm for 6"))
+        assertEquals(Command("set_alarm", mapOf("time" to "06:30")), Rules.parse("alarm at 6:30"))
+        assertEquals(Command("set_alarm", mapOf("time" to "07:15")), Rules.parse("set alarm 7:15 am"))
+        assertEquals(Command("set_reminder", mapOf("text" to "call the lab", "time" to "17:00")), Rules.parse("remind me at 5 to call the lab"))
+        assertEquals(Command("set_reminder", mapOf("text" to "drink water", "time" to "+20m")), Rules.parse("remind me to drink water in 20 minutes"))
+    }
 }
