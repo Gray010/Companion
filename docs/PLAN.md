@@ -51,9 +51,9 @@ Rules that apply to every phase: no INTERNET permission (CI enforces it), batter
 ## Phase 7: Model
 **How this serves the primary goal:** The commands rules can't parse need a small brain that still runs fully on the phone.
 
-- **What:** Colab notebook (`training/`) to fine-tune Gemma 3 1B in FunctionGemma's tool-call format (one model for actions + chat; FunctionGemma 270M only as fallback) on data built from `docs/actions.md` + `docs/test-commands.md`; export it for the on-device runtime found in Phase 1; load on demand, unload after.
+- **What:** Colab notebook (`training/`) to fine-tune Gemma 4 E2B (LoRA, free T4) in FunctionGemma's tool-call format (one model for actions + chat) on data built from `docs/actions.md` + `docs/test-commands.md`; export it for the on-device runtime found in Phase 1; load on demand, unload after.
 - **Then (7b, organic Boo):** the same model for one-line comments from on-screen text (accessibility, chosen apps); triggers = events + tap + moments; gatekeeper (silent / face / speak, tone by moment); reaction log + nightly retune while charging; screen off = silent except urgent buzzes (repeat calls, VIP messages, due reminders, events in 10 min). See CLAUDE.md decisions.
-- **Needs from him:** Hugging Face account with Gemma terms accepted (covers both models; not yet); runs the notebook in his browser.
+- **Needs from him:** Hugging Face account (Gemma 4 is Apache 2.0, no terms gate); runs the notebook in his browser.
 - **Verify:** Accuracy on the held-out test commands; model loads, answers and unloads on the phone.
 
 ## Phase 8: Build + install

@@ -83,6 +83,7 @@ The build plan is `docs/PLAN.md`.
 - ❌ Copying One UI's look
 - ❌ Tamagotchi-style needs/guilt
 - ❌ Cloud AI, any outbound connection
+- ❌ Gemma 3 1B / FunctionGemma 270M as the brain → Gemma 4 E2B; ❌ Gemini Nano (AICore only, not trainable)
 - ❌ Task board updates (user: "Ignore the task board")
 - ❌ Expo/React Native and Appwrite (don't fit native Kotlin / no-internet)
 
@@ -113,4 +114,4 @@ The build plan is `docs/PLAN.md`.
 | Gatekeeper decides per event: silent / face only / speak; tone fits the moment (helpful, caring, excited, sassy only when it lands); short memory of his day, no repeated lines | User: "it doesnt always need to be sassy ... interact organically" |
 | Self-improving: logs his reactions on the phone (tap, dismiss, ignore, reply, opened suggestion) + direct feedback ("not now", "more of this"); retunes gatekeeper + preference profile nightly while charging; chat-model refresh only on Colab from a log he exports by hand | User: "Understand and improve itself" |
 | Screen off: Boo silent, just logs and scores; catch-up of what mattered on next unlock. Exception, urgent buzzes: repeat calls (2+ in 10 min), VIP contacts' messages, reminders due now, calendar events in 10 min; money/phone/other urgency is learned from what he acts on | User: "Yes, inform urgent stuff"; "People, tasks, let it learn the rest" |
-| One brain: Gemma 3 1B (text only, ~530 MB int4) fine-tuned like FunctionGemma (same tool-call format) on our actions + test commands + synthetic variants (+ Google's Mobile Actions data if available) + Boo-voice chat; does both actions and organic chat; reads on-screen text via accessibility (chosen apps only); loads on demand, unloads after; rules still run first. Add FunctionGemma 270M only if action accuracy on test commands is weak. HF account + Gemma terms: not yet | User (2026-11-27): "Yes, lock it in" (one model) |
+| One brain: Gemma 4 E2B (Apache 2.0, no HF gate; ~2 GB, 8 GB RAM min; phone build `litert-community/gemma-4-E2B-it-litert-lm`) fine-tuned with LoRA on free Colab T4 (Unsloth, 8-10 GB VRAM) in FunctionGemma's tool-call format on our actions + test commands + synthetic variants (+ Google's Mobile Actions data if available) + Boo-voice chat; does both actions and organic chat; reads on-screen text via accessibility (chosen apps only); loads on demand, unloads after; rules still run first. Watch: reported GPU number corruption in JSON (fall back to CPU if seen); confirm LiteRT-LM version (forum says 0.10.x, notes said 0.20.0). Gemini Nano not usable (weights not released, S23 Ultra not listed, untrainable, cloud fallback) | User (2026-11-27): "Yes, switch to Gemma 4 E2B" (replaces Gemma 3 1B) |
