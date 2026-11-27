@@ -1,5 +1,11 @@
 package com.gray010.companion
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Settings
@@ -40,6 +46,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -59,6 +69,7 @@ private val Night = Color(0xFF070D1C)
 private val Glass = Color(0xFF0E1830)
 private val CardFill = Color(0xFF111E38)
 private val CardEdge = Color(0xFF26416E)
+private val BubbleFill = Color(0xFF0F1B38)
 private val Edge = Color(0xFF4A86FF)
 private val Electric = Color(0xFF55C2FF)
 private val Text1 = Color(0xFFF2F6FF)
@@ -104,28 +115,51 @@ class BriefActions(
 @Composable
 fun BriefScreen(state: BriefState, booName: String, actions: BriefActions, reduceMotion: Boolean = false) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xCC0A1226), Color(0xE6050A16)))).safeDrawingPadding()) {
-        Column(Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 14.dp)) {
-            // Boo peeks over the panel's top edge (his lower half sits behind the glass), speech bubble beside him.
-            Box(Modifier.fillMaxWidth().height(150.dp)) {
-                Boo(Mood.Happy, booName, Modifier.size(170.dp).offset(x = 4.dp, y = 22.dp))
-                SpeechBubble(state.greeting, state.booLine, Modifier.align(Alignment.TopEnd).padding(top = 4.dp).width(214.dp))
+        Box(Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 14.dp)) {
+            Column {
+                Box(Modifier.fillMaxWidth().height(122.dp)) {
+                    SpeechBubble(state.greeting, state.booLine, Modifier.align(Alignment.CenterEnd).padding(top = 4.dp).width(188.dp))
+                }
+                Panel(state, actions)
             }
-            Panel(state, actions)
+            // Drawn after the panel so his paws rest over its rim, like the mock.
+            Peek(booName, reduceMotion, Modifier.offset(x = 6.dp, y = 22.dp).width(152.dp)) // paws land on the rim
         }
     }
 }
 
+/** Boo peeking (cut from his mock), bobbing gently while visible; still if he turned animations off. */
+@Composable
+private fun Peek(booName: String, reduceMotion: Boolean, modifier: Modifier) {
+    val bob = if (reduceMotion) 0f else rememberInfiniteTransition(label = "peek")
+        .animateFloat(0f, -3f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "bob").value
+    Image(
+        painterResource(R.drawable.boo_peek), "$booName peeking over the panel",
+        modifier.graphicsLayer { translationY = bob * density },
+    )
+}
+
 @Composable
 private fun SpeechBubble(greeting: String, line: String, modifier: Modifier) {
-    Column(
-        modifier
-            .shadow(18.dp, RoundedCornerShape(28.dp), ambientColor = Edge, spotColor = Edge)
-            .background(Glass, RoundedCornerShape(28.dp))
-            .border(1.5.dp, Brush.linearGradient(listOf(Edge, Electric)), RoundedCornerShape(28.dp))
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-    ) {
-        Text(greeting, style = t(20, 800))
-        Text(line, style = t(14, 600, Text2), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+    val shape = RoundedCornerShape(30.dp)
+    Box(modifier) {
+        Column(
+            Modifier
+                .shadow(18.dp, shape, ambientColor = Edge, spotColor = Edge)
+                .background(Brush.verticalGradient(listOf(Color(0xFF16284F), BubbleFill)), shape)
+                .border(1.5.dp, Brush.linearGradient(listOf(Electric, Edge)), shape)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+        ) {
+            Text(greeting, style = t(20, 800))
+            Text(line, style = t(14, 600, Text2), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        }
+        // Tail pointing left at Boo, drawn over the bubble's rim so it reads as one shape.
+        Canvas(Modifier.align(Alignment.BottomStart).offset(x = (-13).dp, y = (-16).dp).size(width = 26.dp, height = 22.dp)) {
+            val tail = Path().apply { moveTo(size.width, 0f); lineTo(0f, size.height); lineTo(size.width, size.height * 0.62f); close() }
+            drawPath(tail, BubbleFill)
+            drawLine(Edge, Offset(size.width, 0f), Offset(0f, size.height), 1.5.dp.toPx())
+            drawLine(Edge, Offset(0f, size.height), Offset(size.width, size.height * 0.62f), 1.5.dp.toPx())
+        }
     }
 }
 
@@ -134,7 +168,6 @@ private fun Panel(state: BriefState, actions: BriefActions) {
     val shape = RoundedCornerShape(30.dp)
     Column(
         Modifier
-            .offset(y = (-28).dp) // overlap Boo's body so he reads as peeking
             .fillMaxWidth()
             .shadow(28.dp, shape, ambientColor = Edge, spotColor = Edge)
             .background(Brush.verticalGradient(listOf(Color(0xFF132447), Glass)), shape)
@@ -142,9 +175,9 @@ private fun Panel(state: BriefState, actions: BriefActions) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.DateRange, null, tint = Electric, modifier = Modifier.size(30.dp))
-            Text("Today's Brief", style = t(24, 800), modifier = Modifier.padding(start = 10.dp).weight(1f))
+            Text("Today's Brief", style = t(23, 700), modifier = Modifier.padding(start = 10.dp).weight(1f))
             IconButton(onClick = actions.close, modifier = Modifier.semantics { contentDescription = "Close" }) {
                 Icon(Icons.Rounded.Close, null, tint = Text2)
             }
@@ -168,21 +201,24 @@ private fun Panel(state: BriefState, actions: BriefActions) {
                     .height(56.dp)
                     .width(200.dp)
                     .shadow(16.dp, CircleShape, ambientColor = Electric, spotColor = Electric)
-                    .background(Brush.verticalGradient(listOf(Color(0xFF3D8BFF), Color(0xFF1F5FD6))), CircleShape)
-                    .border(1.5.dp, Color(0x99BFE3FF), CircleShape)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF4FA6FF), Color(0xFF2A74E8), Color(0xFF1C55C4))), CircleShape)
+                    .background(Brush.verticalGradient(0f to Color(0x40FFFFFF), 0.45f to Color(0x10FFFFFF), 0.5f to Color.Transparent), CircleShape) // gloss
+                    .border(1.5.dp, Color(0xCCD6ECFF), CircleShape)
                     .clip(CircleShape)
                     .clickable(role = Role.Button, onClick = actions.close),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.Check, null, tint = Text1)
-                Text("Got it!", style = t(20, 800), modifier = Modifier.padding(start = 8.dp))
+                Text("Got it!", style = t(20, 700), modifier = Modifier.padding(start = 8.dp))
             }
             Spacer(Modifier.width(14.dp))
             Box(
                 Modifier
                     .size(56.dp)
-                    .border(1.5.dp, CardEdge, CircleShape)
+                    .shadow(12.dp, CircleShape, ambientColor = Edge, spotColor = Edge)
+                    .background(Brush.radialGradient(listOf(Color(0xFF1A3466), Color(0xFF0E1A36))), CircleShape)
+                    .border(1.5.dp, Color(0xFF3B66B8), CircleShape)
                     .clip(CircleShape)
                     .semantics { contentDescription = "Settings" }
                     .clickable(role = Role.Button, onClick = actions.settings),
@@ -203,8 +239,8 @@ private fun Card(which: BriefCard, state: BriefState, actions: BriefActions, mod
 private fun CardShell(modifier: Modifier, content: @Composable () -> Unit) {
     Column(
         modifier
-            .background(CardFill, RoundedCornerShape(22.dp))
-            .border(1.dp, CardEdge, RoundedCornerShape(22.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF15284F), CardFill)), RoundedCornerShape(22.dp))
+            .border(1.dp, Brush.verticalGradient(listOf(Color(0xFF34588F), CardEdge)), RoundedCornerShape(22.dp))
             .padding(14.dp),
     ) { content() }
 }
@@ -213,14 +249,14 @@ private fun CardShell(modifier: Modifier, content: @Composable () -> Unit) {
 private fun CardTitle(icon: ImageVector, title: String, tint: Color, action: String? = null, onAction: () -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(title, style = t(16, 800), modifier = Modifier.padding(start = 6.dp).weight(1f), maxLines = 1, softWrap = false)
+        Text(title, style = t(16, 700), modifier = Modifier.padding(start = 6.dp).weight(1f), maxLines = 1, softWrap = false)
         if (action != null) Text(action, style = t(13, 700, Electric), modifier = Modifier.clickable(onClick = onAction).padding(4.dp))
     }
 }
 
 @Composable
 private fun UpdatesCard(updates: List<BriefUpdate>, actions: BriefActions, modifier: Modifier) = CardShell(modifier) {
-    CardTitle(Icons.Rounded.Notifications, "Updates", Electric, if (updates.size > 3) "All →" else null, actions.allUpdates)
+    CardTitle(Icons.Rounded.Notifications, "Updates", Electric, "All →", actions.allUpdates)
     Spacer(Modifier.height(10.dp))
     if (updates.isEmpty()) Text("Nobody needs you. Enjoy it.", style = t(14, 600, Text2))
     updates.take(4).forEach { u ->
@@ -254,7 +290,12 @@ private fun KiteCard(pnl: Glance.Money?, actions: BriefActions, modifier: Modifi
 
 @Composable
 private fun RemindersCard(reminders: List<BriefReminder>, actions: BriefActions, modifier: Modifier) = CardShell(modifier) {
-    CardTitle(Icons.Rounded.Check, "Reminders", Up)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(22.dp).background(Brush.radialGradient(listOf(Color(0xFF5FF0A8), Color(0xFF1FB874))), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Check, null, tint = Night, modifier = Modifier.size(15.dp))
+        }
+        Text("Reminders", style = t(15, 700), modifier = Modifier.padding(start = 7.dp), maxLines = 1, softWrap = false)
+    }
     Spacer(Modifier.height(6.dp))
     if (reminders.isEmpty()) Text("Nothing pending. Suspicious.", style = t(13, 600, Text2))
     reminders.take(3).forEach { r ->
@@ -272,15 +313,18 @@ private fun RemindersCard(reminders: List<BriefReminder>, actions: BriefActions,
 }
 
 @Composable
-private fun TipCard(tip: String, booName: String) = CardShell(Modifier.fillMaxWidth()) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+private fun TipCard(tip: String, booName: String) = Box(Modifier.fillMaxWidth()) {
+    CardShell(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth(0.62f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Favorite, null, tint = Color(0xFFFF8FA3), modifier = Modifier.size(18.dp))
-                Text("$booName says", style = t(16, 800), modifier = Modifier.padding(start = 8.dp))
+                Icon(Icons.Rounded.Star, null, tint = Color(0xFFFFD15C), modifier = Modifier.size(20.dp))
+                Text("$booName's tip", style = t(16, 700), modifier = Modifier.padding(start = 8.dp))
             }
             Text(tip, style = t(14, 600, Text2), modifier = Modifier.padding(top = 4.dp))
         }
-        Boo(Mood.Sassy, booName, Modifier.size(76.dp))
     }
+    Image(
+        painterResource(R.drawable.boo_lying), "$booName lying down, winking",
+        Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 14.dp).width(128.dp),
+    )
 }
