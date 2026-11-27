@@ -38,10 +38,10 @@ Copied unchanged on 2026-11-27 (markdown only, scanned: no scripts or network ca
 - footgun-scan: https://github.com/maxrave-dev/kotlin-footguns (GNU GENERAL PUBLIC LICENSE)
 - android-design (charliesbot/android-design) is installed locally only: it has no licence, so it isn't redistributed here.
 - trl-training: https://github.com/huggingface/skills (Apache License)
-- huggingface-datasets: https://github.com/huggingface/skills (Apache License)
+- huggingface-datasets: https://github.com/huggingface/skills (Apache License)
 - unsloth: https://github.com/Orchestra-Research/AI-Research-SKILLs (MIT License)
 - peft-fine-tuning: https://github.com/Orchestra-Research/AI-Research-SKILLs (MIT License)
-- ml-training-recipes: https://github.com/Orchestra-Research/AI-Research-SKILLs (MIT License)
+- ml-training-recipes: https://github.com/Orchestra-Research/AI-Research-SKILLs (MIT License)
 - knowledge-distillation: https://github.com/Orchestra-Research/AI-Research-SKILLs (MIT License)
 - material-design-3-ui: https://github.com/skydashnet/material-design-3-ui-skill (MIT License)
 
