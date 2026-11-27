@@ -77,4 +77,40 @@ class RulesTest {
         assertEquals(Command("set_reminder", mapOf("text" to "call the lab", "time" to "17:00")), Rules.parse("remind me at 5 to call the lab"))
         assertEquals(Command("set_reminder", mapOf("text" to "drink water", "time" to "+20m")), Rules.parse("remind me to drink water in 20 minutes"))
     }
+
+    @Test fun keywordFirstShortForms() {
+        fun c(a: String, vararg p: Pair<String, String>) = Command(a, mapOf(*p))
+        mapOf(
+            "remind lab 5" to c("set_reminder", "text" to "lab", "time" to "17:00"),
+            "remind meds 10pm" to c("set_reminder", "text" to "meds", "time" to "22:00"),
+            "remind oven 20m" to c("set_reminder", "text" to "oven", "time" to "+20m"),
+            "remind water 2h" to c("set_reminder", "text" to "water", "time" to "+2h"),
+            "timer 10" to c("set_timer", "duration" to "10m"),
+            "t 15" to c("set_timer", "duration" to "15m"),
+            "timer 8 eggs" to c("set_timer", "duration" to "8m", "label" to "eggs"),
+            "alarm 6" to c("set_alarm", "time" to "06:00"),
+            "alarm 2pm" to c("set_alarm", "time" to "14:00"),
+            "msg mom late" to c("send_message", "contact" to "mom", "app" to "WhatsApp", "text" to "late"),
+            "wa mummy" to c("send_message", "contact" to "mom", "app" to "WhatsApp"),
+            "sms lab reports ready" to c("send_message", "contact" to "lab", "app" to "SMS", "text" to "reports ready"),
+            "task printer ink" to c("add_task", "text" to "printer ink"),
+            "agenda" to c("read_agenda", "day" to "today"),
+            "tmrw" to c("read_agenda", "day" to "tomorrow"),
+            "torch" to c("flashlight", "state" to "toggle"),
+            "dnd" to c("do_not_disturb", "state" to "toggle"),
+            "dnd on" to c("do_not_disturb", "state" to "on"),
+            "dnd 1h" to c("do_not_disturb", "state" to "on", "until" to "+1h"),
+            "vol up" to c("volume", "stream" to "media", "level" to "up"),
+            "dim" to c("brightness", "level" to "down"),
+            "bt" to c("open_setting", "setting" to "bluetooth"),
+            "data" to c("open_setting", "setting" to "mobile data"),
+            "kite" to c("open_or_chat", "name" to "kite"),
+            "yt" to c("open_or_chat", "name" to "youtube"),
+            "mom" to c("open_or_chat", "name" to "mom"),
+            "mummy" to c("open_or_chat", "name" to "mom"),
+            "kite kholo" to c("open_app", "app" to "kite"),
+        ).forEach { (input, want) -> assertEquals(input, want, Rules.parse(input)) }
+        // dates go to the model rather than being half-parsed
+        listOf("remind bank tmrw 11", "task gst mon", "remind fees mon 9").forEach { assertNull(it, Rules.parse(it)) }
+    }
 }

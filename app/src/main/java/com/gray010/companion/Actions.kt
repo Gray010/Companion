@@ -12,6 +12,8 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.ContactsContract
@@ -41,6 +43,21 @@ class Reply(
 /** Runs a [Command] from the brain on the phone. Everything is local; nothing goes out. */
 class Actions(private val ctx: Context) {
 
+    companion object {
+        // shortcut: torch state is only known after the first callback, so the very first bare "torch" turns it on; fine for a toggle.
+        @Volatile private var torchOn = false
+        private var watchingTorch = false
+    }
+
+    init {
+        if (!watchingTorch) {
+            watchingTorch = true
+            ctx.getSystemService(CameraManager::class.java).registerTorchCallback(object : CameraManager.TorchCallback() {
+                override fun onTorchModeChanged(cameraId: String, enabled: Boolean) { torchOn = enabled }
+            }, Handler(Looper.getMainLooper()))
+        }
+    }
+
     private val prefs = ctx.getSharedPreferences("boo", Context.MODE_PRIVATE)
     private val hhmm = DateTimeFormatter.ofPattern("h:mm a")
 
@@ -55,12 +72,14 @@ class Actions(private val ctx: Context) {
                 "set_alarm" -> alarm(p.getValue("time"))
                 "open_app" -> openApp(p.getValue("app"))
                 "call" -> call(p["contact"], p["number"])
+                "send_message" -> message(p.getValue("contact"), p["app"] ?: "WhatsApp", p["text"])
+                "open_or_chat" -> openOrChat(p.getValue("name"))
                 "navigate" -> start(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(p.getValue("place")))), "Maps is on it.")
                 "read_agenda" -> agenda(p.getValue("day"))
                 "add_task" -> addTask(p.getValue("text"))
-                "flashlight" -> torch(p.getValue("state") == "on")
+                "flashlight" -> torch(p.getValue("state").let { if (it == "toggle") !torchOn else it == "on" })
                 "volume" -> volume(p.getValue("stream"), p.getValue("level"))
-                "do_not_disturb" -> dnd(p.getValue("state") == "on", p["until"])
+                "do_not_disturb" -> dnd(p.getValue("state").let { if (it == "toggle") dndOff() else it == "on" }, p["until"])
                 "brightness" -> brightness(p.getValue("level") == "up")
                 "open_setting" -> setting(p.getValue("setting"))
                 "play_media" -> media(p.getValue("command"))
@@ -117,15 +136,45 @@ class Actions(private val ctx: Context) {
         if (!granted(Manifest.permission.CALL_PHONE)) return Reply("I need phone access to call.", needs = Manifest.permission.CALL_PHONE)
         if (number != null) return Reply("Call this number?", confirm = listOf(Option("Call", number) { dial(number) }))
         if (!granted(Manifest.permission.READ_CONTACTS)) return Reply("I need to see contacts to find them.", needs = Manifest.permission.READ_CONTACTS)
+        val unique = contacts(contact.orEmpty())
+        if (unique.isEmpty()) return Reply("No \"$contact\" in your contacts.")
+        return Reply("Call who?".takeIf { unique.size > 1 } ?: "Call them?", confirm = unique.map { (n, num) -> Option("Call $n", num) { dial(num) } })
+    }
+
+    /** Opens their chat with [text] filled in; he presses send himself. */
+    private fun message(contact: String, app: String, text: String?): Reply {
+        if (!granted(Manifest.permission.READ_CONTACTS)) return Reply("I need to see contacts to find them.", needs = Manifest.permission.READ_CONTACTS)
+        val unique = contacts(contact)
+        if (unique.isEmpty()) return Reply("No \"$contact\" in your contacts.")
+        val what = text?.let { "\"$it\"" } ?: "chat"
+        return Reply("$app who?".takeIf { unique.size > 1 } ?: "$app $what?", confirm = unique.map { (n, num) -> Option("$app $n", text ?: num) { chat(num, app, text) } })
+    }
+
+    private fun chat(number: String, app: String, text: String?): String {
+        val digits = number.filter(Char::isDigit).let { if (it.length == 10) "91$it" else it } // bare Indian mobile -> add country code
+        val i = if (app == "SMS") Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))).putExtra("sms_body", text.orEmpty())
+        // whatsapp:// scheme: only WhatsApp handles it, so nothing falls through to a browser.
+        else Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?phone=$digits" + (text?.let { "&text=" + Uri.encode(it) } ?: "")))
+        return start(i, "Opened. Your thumb sends it.").text
+    }
+
+    /** "kite" -> open Kite; no such app -> their WhatsApp chat (his pick for a bare name). */
+    private fun openOrChat(name: String): Reply {
+        val launchers = ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        if (Resolve.bestMatch(name, launchers.map { it.loadLabel(ctx.packageManager).toString() }) != null) return openApp(name)
+        if (!granted(Manifest.permission.READ_CONTACTS)) return Reply("I need to see contacts to find them.", needs = Manifest.permission.READ_CONTACTS)
+        if (contacts(name).isNotEmpty()) return message(name, "WhatsApp", null)
+        return run(null)
+    }
+
+    private fun contacts(name: String): List<Pair<String, String>> {
         val matches = mutableListOf<Pair<String, String>>()
         ctx.contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?", arrayOf("%$contact%"), null,
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?", arrayOf("%$name%"), null,
         )?.use { cur -> while (cur.moveToNext() && matches.size < 6) matches += cur.getString(0) to cur.getString(1) }
-        val unique = matches.distinctBy { it.second.filter(Char::isDigit).takeLast(10) }
-        if (unique.isEmpty()) return Reply("No \"$contact\" in your contacts.")
-        return Reply("Call who?".takeIf { unique.size > 1 } ?: "Call them?", confirm = unique.map { (n, num) -> Option("Call $n", num) { dial(num) } })
+        return matches.distinctBy { it.second.filter(Char::isDigit).takeLast(10) }
     }
 
     private fun dial(number: String): String {
@@ -162,6 +211,8 @@ class Actions(private val ctx: Context) {
     }
 
     // --- phone controls ---
+
+    private fun dndOff() = ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
 
     private fun torch(on: Boolean): Reply {
         val cm = ctx.getSystemService(CameraManager::class.java)
@@ -213,7 +264,9 @@ class Actions(private val ctx: Context) {
             "nfc" -> Settings.Panel.ACTION_NFC
             "mobile data" -> Settings.Panel.ACTION_INTERNET_CONNECTIVITY
             "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
-            "airplane mode" -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
+            "airplane mode", "airplane" -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
+            "location" -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
+            "battery" -> Intent.ACTION_POWER_USAGE_SUMMARY
             else -> Settings.ACTION_SETTINGS
         }
         // Android 14 won't let apps flip these themselves, so he taps the toggle.
