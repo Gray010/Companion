@@ -5,17 +5,16 @@ primary_target: "app/src/main/java/com/gray010/companion/GlanceActivity.kt"
 related_targets: []
 ---
 
-# Surface: Glance (unlock catch-up)
+# Surface: Catch-up sheet + floater (mockup C)
 
-Scope: GlanceActivity, the screen shown after unlock. Mode: Operate (he gets caught up in seconds, then leaves).
-Job: see what's new across his apps (WhatsApp, Kite, Amazon, Telegram, messages, calls) and his forgotten tasks, open the one that matters. States: updates, nothing new, notification access missing, usage access missing.
-Unlock rule (his call): pop up full screen only when something new arrived AND the phone was locked 30+ min; otherwise a silent notification ("Boo: 3 things"); nothing at all = nothing.
-Unresolved: which apps count (default list for now), Kite numbers in Boo's line (needs widget text reads).
+Scope: GlanceActivity (bottom sheet, CatchUp.kt) and the edge floater (Floater.kt). Mode: Operate (he gets caught up in seconds, then leaves).
+Job: see what's new across his apps and his tasks, open the one that matters, or tell Boo to do something. States: updates, nothing new, setup (permissions missing), Kite widget not pinned, confirm card.
+Trigger (his call): tap-only. No pop-up on unlock.
 
 ## Direction contract
-THESIS: Each app with news is a floating halo of light around Boo on pure black; one glance shows who has news and how much. Refuses the default stacked list of notification cards.
-OWN-WORLD: Pure black ground (#000, OLED-cheap). Halos: dark disc, app icon centred, soft glowing ring tinted from the app's own icon colour, size grows with how much is new. Boo's sky blue (#8FCBEF) for Boo's own things (tasks, permissions). White text, Material type scale.
-STORY: He unlocks, sees Boo's one-liner and the halos, taps the biggest one, reads it in a sheet, opens the app or closes.
-FIRST VIEWPORT: Boo's line at top. Halos float in a loose cluster filling the middle. Boo (art) small at the bottom centre. Up-next apps as small dim halos in a row above Boo, in thumb reach.
-FORM: his own direction (floating halos on black), seed: none (pinned)
-SIGNATURE: halos breathe and drift slowly, glow in each app's colour; tap = halo opens into a Material bottom sheet with that app's updates, "Open" button, and its widget if pinned.
+THESIS: A calm dark bottom sheet with a segmented filter and dense, scannable rows; Boo peeks from the screen edge with a count badge. Approved comp: docs/mockups/C-bottom-sheet.png (his pick, "C only").
+OWN-WORLD: Sheet #12171E, text #E8EDF4, muted #93A0B2, accent #5AB4F0, gain #4BE08F, loss #FF6B6B. Inter. Tabular numerals.
+STORY: He taps Boo on the edge, reads the Kite figure and the top conversations, taps one to jump into it, or clears.
+FIRST VIEWPORT: As the comp: header, tabs, Kite card, Messages, Tasks; "Tell Boo…" pinned at the bottom.
+FORM: comp-led (approved comp), seed: none (pinned)
+SIGNATURE: Boo peeking from the edge as a half-pill with his face and the count.

@@ -17,7 +17,7 @@ class Alarms : BroadcastReceiver() {
             DND_OFF -> if (nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
             REMIND -> {
                 nm.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH))
-                val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+                val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, GlanceActivity::class.java).putExtra("tab", "tasks"), PendingIntent.FLAG_IMMUTABLE)
                 val n = Notification.Builder(ctx, CHANNEL)
                     .setSmallIcon(android.R.drawable.ic_popup_reminder)
                     .setContentTitle(ctx.getSharedPreferences("boo", Context.MODE_PRIVATE).getString("name", "Boo"))

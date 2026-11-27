@@ -16,9 +16,8 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
-    <!-- Glance: "Up next" guesses from his own app usage; he grants it in Settings > Usage access. -->
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
-        tools:ignore="ProtectedPermissions" />
+    <!-- Boo's floater on the screen edge ("Appear on top"); also lets a tap on it open the catch-up from any app. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- open_app needs to see launcher apps (Android 11+ package visibility). -->
     <queries>
@@ -35,24 +34,22 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <receiver android:name=".Alarms" android:exported="false" />
+
+        <!-- The catch-up sheet. The app icon opens it too; its first open doubles as setup. -->
         <activity
-            android:name=".MainActivity"
-            android:exported="true">
+            android:name=".GlanceActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Sheet">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <receiver android:name=".Alarms" android:exported="false" />
-
-        <activity
-            android:name=".GlanceActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTask"
-            android:taskAffinity=""
-            android:theme="@style/Glance" />
 
         <service
             android:name=".BooNotifications"

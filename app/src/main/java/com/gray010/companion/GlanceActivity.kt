@@ -1,11 +1,8 @@
 package com.gray010.companion
 
 import android.app.ActivityOptions
-import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
@@ -15,43 +12,59 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Bundle
-import android.os.Process
 import android.provider.Settings
-import android.text.format.DateUtils
+import android.service.notification.StatusBarNotification
+import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.gray010.companion.brain.Glance
-import com.gray010.companion.brain.Predict
+import com.gray010.companion.brain.Glance.Section
+import com.gray010.companion.brain.Rules
+import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
-/** The unlock catch-up: halos of news around Boo. Everything is read on the phone at open time; nothing is stored. */
+/**
+ * The catch-up (mockup C): a bottom sheet over whatever he was doing. Opened by tapping the floater or the app icon.
+ * Everything is read on the phone when it opens; nothing leaves it. Missing permissions show as rows at the top,
+ * so the first open doubles as setup.
+ */
 class GlanceActivity : ComponentActivity() {
 
     private val prefs by lazy { getSharedPreferences("boo", Context.MODE_PRIVATE) }
     private val host by lazy { AppWidgetHost(this, 1024) }
     private val widgets by lazy { AppWidgetManager.getInstance(this) }
-    private var state by mutableStateOf(GlanceState("", emptyList(), emptyList(), true))
+    private val actions by lazy { Actions(applicationContext) }
+    private val clock = DateTimeFormatter.ofPattern("h:mm a")
+
+    private var state by mutableStateOf(CatchUpState(null, null, emptyList(), emptyList(), false))
+    private var tab by mutableStateOf(Tab.All)
+    private var reply by mutableStateOf<Reply?>(null)
+    private var lastCommand = ""
     private var pendingWidget: Pair<String, Int>? = null // (package, widget id) while he approves/configures it
     private val readers = HashMap<String, AppWidgetHostView>() // off-screen widget views we read text from (Kite's P&L)
 
@@ -60,33 +73,52 @@ class GlanceActivity : ComponentActivity() {
         if (r.resultCode == RESULT_OK) configureOrKeep(pkg, id) else { host.deleteAppWidgetId(id); pendingWidget = null }
     }
 
+    // A command needed a runtime permission: ask, then retry the same command once.
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        reply = if (ok) actions.run(Rules.parse(lastCommand)) else Reply("Fine. Can't do it without that though.", Mood.Sassy)
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
-        val name = prefs.getString("name", "Boo") ?: "Boo"
-        // He may have turned animations off in Developer options / Accessibility: respect it.
-        val reduceMotion = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        // Read pinned widgets once before the host starts listening, so their current content lands in these views.
+        tabFrom(intent)
+        // Read pinned widgets before the host starts listening, so their current content lands in these views.
         prefs.all.keys.filter { it.startsWith("widget:") }.forEach { key ->
             val id = prefs.getInt(key, 0)
             widgets.getAppWidgetInfo(id)?.let { readers[key.removePrefix("widget:")] = host.createView(applicationContext, id, it) }
         }
+        val name = prefs.getString("name", "Boo") ?: "Boo"
         setContent {
-            GlanceScreen(
-                state,
-                booMood = if (state.halos.any { it.kind == HaloKind.App && it.items.isNotEmpty() }) Mood.Happy else Mood.Chill,
-                booName = name,
-                actions = GlanceActions(
-                    open = { launch(it.key) },
-                    openApp = ::launch,
-                    setup = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-                    taskDone = ::taskDone,
-                    askUsageAccess = { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
-                    widget = { halo -> WidgetSlot(halo.key) },
-                ),
-                reduceMotion = reduceMotion,
-            )
+            val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = ::finish,
+                sheetState = sheet,
+                shape = SheetShape,
+                containerColor = SheetBg,
+                scrimColor = Scrim,
+                dragHandle = null, // drawn by CatchUp to the comp's size
+                contentWindowInsets = { WindowInsets(0) },
+                modifier = Modifier.border(1.dp, SheetEdge, SheetShape),
+            ) {
+                CatchUp(
+                    state, tab, { tab = it }, reply, name,
+                    CatchUpActions(clear = ::clear, taskDone = ::taskDone, send = ::send, pick = { reply = Reply(it.run(), Mood.Happy) }, cancel = { reply = Reply("Cancelled. Nothing happened.") }),
+                    Modifier.navigationBarsPadding().imePadding().fillMaxHeight(0.7f),
+                )
+            }
+            LaunchedEffect(reply) {
+                val r = reply ?: return@LaunchedEffect
+                r.needs?.let { permission.launch(it) }
+                if (r.confirm.isNotEmpty()) { delay(10_000); reply = Reply("Cancelled. Nothing happened.") }
+            }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); tabFrom(intent) }
+
+    private fun tabFrom(i: Intent) {
+        i.getStringExtra("tab")?.let { t -> Tab.entries.firstOrNull { it.name.equals(t, ignoreCase = true) }?.let { tab = it } }
     }
 
     override fun onStart() { super.onStart(); host.startListening() }
@@ -94,122 +126,120 @@ class GlanceActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        val lastLook = prefs.getLong("lastLookAt", 0)
-        since = lastLook.takeIf { System.currentTimeMillis() - it < 20 * 3_600_000L }?.let {
-            java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a")).lowercase()
-        }
-        prefs.edit().putLong("lastLookAt", System.currentTimeMillis()).apply()
-        getSystemService(NotificationManager::class.java).cancel(BooNotifications.NOTE_ID)
+        BooNotifications.instance?.refreshFloater() // he may have just granted "Appear on top"
         state = load()
         // Widgets may deliver their content a moment after the host starts listening; read again once.
         window.decorView.postDelayed({ if (!isFinishing) state = load() }, 1500)
     }
 
-    private var since: String? = null
-
     // ---- gathering ----
 
-    private fun load(): GlanceState {
-        val halos = mutableListOf<Halo>()
-        var kitePnl: Glance.Money? = null
-        val access = getSystemService(NotificationManager::class.java)
-            .isNotificationListenerAccessGranted(ComponentName(this, BooNotifications::class.java))
-        if (!access) {
-            halos += Halo(
-                "setup:notifications", "Notifications", null, BooBlue,
-                listOf(HaloItem("", "Let me read notifications from WhatsApp, Kite, Amazon and co. Nothing leaves the phone. " +
-                    "If Android says it's restricted: App info > ⋮ > Allow restricted settings, then try again.", "")),
-                HaloKind.Setup,
-            )
-        }
-        val updates = BooNotifications.instance?.updates().orEmpty().groupBy { it.packageName }
-        val pinned = prefs.all.keys.filter { it.startsWith("widget:") }.map { it.removePrefix("widget:") }
-        for (pkg in (updates.keys + pinned).distinct()) {
-            val icon = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull() ?: continue
-            val bmp = icon.toBitmap(96)
-            val items = updates[pkg].orEmpty().sortedByDescending { it.postTime }.map { sbn ->
-                val ex = sbn.notification.extras
-                HaloItem(
-                    ex.getCharSequence("android.title")?.toString().orEmpty(),
-                    ex.getCharSequence("android.text")?.toString().orEmpty(),
-                    DateUtils.getRelativeTimeSpanString(sbn.postTime, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
-                    sbn.notification.contentIntent?.let { pi -> { send(pi) } },
+    private fun load(): CatchUpState {
+        val now = System.currentTimeMillis()
+        val cleared = prefs.getLong("clearedAt", 0)
+        val setup = mutableListOf<Setup>()
+        val nm = getSystemService(NotificationManager::class.java)
+        val me = ComponentName(this, BooNotifications::class.java)
+        if (!nm.isNotificationListenerAccessGranted(me)) setup += Setup(
+            "Let me read notifications", "WhatsApp, Kite, Amazon and co. Nothing leaves the phone. Blocked? App info › ⋮ › Allow restricted settings.", false,
+        ) { start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, me.flattenToString())) }
+        if (!Settings.canDrawOverlays(this)) setup += Setup(
+            "Let me float on your screen", "So you can tap me from any app.", true,
+        ) { start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+
+        val waiting = BooNotifications.instance?.updates().orEmpty().filter { it.postTime > cleared }
+        val bySection = waiting.groupBy { sectionOf(it.packageName) }
+        val taskLines = prefs.getString("tasks", "").orEmpty().lines().filter { it.isNotBlank() }.map { raw ->
+            val (text, due) = Glance.task(raw)
+            Triple(raw, text, due)
+        }.sortedBy { it.third ?: Long.MAX_VALUE }
+        val soon = taskLines.any { Glance.dueSoon(it.third, now) }
+        val groups = Glance.order(ZonedDateTime.now(), soon).filter { it != Section.Tasks }.map { s -> Group(s, lines(bySection[s].orEmpty())) }
+
+        return CatchUpState(
+            since = cleared.takeIf { now - it < 20 * 3_600_000L }?.let(::time),
+            kite = kite(),
+            groups = groups,
+            tasks = taskLines.map { (raw, text, due) -> TaskLine(raw, text, due?.let(::time)) },
+            tasksFirst = soon,
+            setup = setup,
+            addKite = if (KITE !in readers && hasWidget(KITE)) ({ addWidget(KITE) }) else null,
+            kiteIcon = icon(KITE),
+            kiteWaiting = KITE in readers,
+        )
+    }
+
+    /** One line per conversation: the newest notification's text, and the messages it holds. */
+    private fun lines(sbns: List<StatusBarNotification>): List<Line> =
+        sbns.groupBy { it.packageName to (it.notification.extras.getCharSequence("android.title")?.toString() ?: "") }
+            .map { (key, list) -> key to list }
+            .sortedByDescending { (_, list) -> list.maxOf { it.postTime } }
+            .map { (key, list) ->
+                val latest = list.maxBy { it.postTime }
+                val ex = latest.notification.extras
+                Line(
+                    key = key.first + "/" + key.second,
+                    icon = icon(key.first),
+                    title = key.second.ifEmpty { label(key.first) },
+                    text = ex.getCharSequence("android.text")?.toString().orEmpty(),
+                    count = list.sumOf(BooNotifications::messages),
+                    time = time(latest.postTime),
+                    open = latest.notification.contentIntent?.let { pi -> { send(pi) } },
                 )
             }
-            val pnl = readers[pkg]?.let { Glance.todayPnl(texts(it)) }
-            if (pnl != null) kitePnl = pnl
-            val tint = when { pnl == null -> tintOf(bmp); pnl.up -> Gain; else -> Loss }
-            halos += Halo(pkg, label(pkg), bmp.asImageBitmap(), tint, items, hasWidget = pkg in pinned, note = pnl?.let { "Today ${it.text}" })
-        }
-        val tasks = prefs.getString("tasks", "").orEmpty().lines().filter { it.isNotBlank() }
-        if (tasks.isNotEmpty()) halos += Halo("tasks", "Tasks", null, BooBlue, tasks.map { HaloItem(it, "", "") }, HaloKind.Tasks)
 
-        val news = halos.filter { it.kind == HaloKind.App && it.items.isNotEmpty() }.sortedByDescending { it.items.size }.map { it.label to it.items.size }
-        val usage = hasUsageAccess()
-        return GlanceState(Glance.line(news, tasks.size, kitePnl, since), halos, if (usage) upNext() else emptyList(), usage)
+    private fun sectionOf(pkg: String) = when (pkg) {
+        KITE -> Section.Money
+        "in.amazon.mShop.android.shopping", "com.samsung.android.calendar", "com.google.android.calendar" -> Section.Updates
+        else -> Section.Messages
     }
 
-    private fun upNext(): List<UpNextApp> {
-        val now = ZonedDateTime.now()
-        val events = getSystemService(UsageStatsManager::class.java).queryEvents(now.minusDays(14).toInstant().toEpochMilli(), now.toInstant().toEpochMilli())
-        val opens = ArrayList<Pair<String, Instant>>()
-        val e = UsageEvents.Event()
-        while (events.getNextEvent(e)) if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) opens += e.packageName to Instant.ofEpochMilli(e.timeStamp)
-        val home = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }
-        val skip = (home + packageName + "com.android.systemui").toSet()
-        return Predict.apps(opens, now, skip).mapNotNull { pkg ->
-            val icon = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull() ?: return@mapNotNull null
-            if (packageManager.getLaunchIntentForPackage(pkg) == null) return@mapNotNull null
-            UpNextApp(pkg, label(pkg), icon.toBitmap(72).asImageBitmap())
+    /** Today's P&L read off Kite's pinned widget; "updated" is when the figure last changed. */
+    private fun kite(): Kite? {
+        val pnl = readers[KITE]?.let { Glance.todayPnl(texts(it)) }
+        if (pnl != null && pnl.text != prefs.getString("kiteText", null)) {
+            prefs.edit().putString("kiteText", pnl.text).putBoolean("kiteUp", pnl.up).putLong("kiteAt", System.currentTimeMillis()).apply()
         }
+        val text = prefs.getString("kiteText", null) ?: return null
+        if (KITE !in readers) return null
+        return Kite(text, prefs.getBoolean("kiteUp", true), time(prefs.getLong("kiteAt", 0)))
     }
-
-    private fun hasUsageAccess(): Boolean =
-        getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName) == AppOpsManager.MODE_ALLOWED
 
     // ---- actions ----
 
-    private fun launch(pkg: String) {
-        packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
+    private fun clear() {
+        prefs.edit().putLong("clearedAt", System.currentTimeMillis()).apply()
+        BooNotifications.instance?.refreshFloater()
+        state = load()
     }
+
+    private fun send(text: String) {
+        lastCommand = text
+        reply = actions.run(Rules.parse(text))
+        state = load() // "add task …" lands in the list right away
+    }
+
+    private fun taskDone(t: TaskLine) {
+        val left = prefs.getString("tasks", "").orEmpty().lines().filter { it.isNotBlank() && it != t.raw }
+        prefs.edit().putString("tasks", left.joinToString("\n")).apply()
+        state = load()
+    }
+
+    private fun start(i: Intent) = runCatching { startActivity(i) }
 
     /** Opens the exact chat/order the notification points to. Android 14 needs us to vouch for the other app's screen start. */
     private fun send(pi: PendingIntent) {
         val opts = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
         runCatching { pi.send(this, 0, null, null, null, null, opts.toBundle()) }
+        finish()
     }
 
-    private fun taskDone(text: String) {
-        val left = prefs.getString("tasks", "").orEmpty().lines().filter { it.isNotBlank() && it != text }
-        prefs.edit().putString("tasks", left.joinToString("\n")).apply()
-        state = load()
-    }
+    // ---- hosted widget (Kite's P&L, read off-screen, never shown) ----
 
-    // ---- hosted widgets (e.g. Kite's P&L widget inside Kite's halo) ----
+    private fun hasWidget(pkg: String) = widgets.installedProviders.any { it.provider.packageName == pkg }
 
-    @androidx.compose.runtime.Composable
-    private fun WidgetSlot(pkg: String) {
-        val id = prefs.getInt("widget:$pkg", 0)
-        val info = if (id != 0) widgets.getAppWidgetInfo(id) else null
-        if (info != null) {
-            Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                AndroidView(
-                    factory = { ctx -> host.createView(ctx, id, info).also { readers[pkg] = it }.apply { layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) } },
-                    modifier = Modifier.fillMaxWidth().height(maxOf(info.minHeight / resources.displayMetrics.density, 110f).dp),
-                )
-                TextButton(onClick = { host.deleteAppWidgetId(id); prefs.edit().remove("widget:$pkg").apply(); state = load() }) {
-                    Text("Remove widget", color = Color(0xB3FFFFFF))
-                }
-            }
-            return
-        }
-        val provider = widgets.installedProviders.firstOrNull { it.provider.packageName == pkg } ?: return
-        TextButton(onClick = { addWidget(pkg, provider.provider) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-            Text("Show ${label(pkg)}'s widget here", color = BooBlue)
-        }
-    }
-
-    private fun addWidget(pkg: String, provider: ComponentName) {
+    private fun addWidget(pkg: String) {
+        val provider = widgets.installedProviders.firstOrNull { it.provider.packageName == pkg }?.provider ?: return
         val id = host.allocateAppWidgetId()
         pendingWidget = pkg to id
         if (widgets.bindAppWidgetIdIfAllowed(id, provider)) configureOrKeep(pkg, id)
@@ -245,42 +275,30 @@ class GlanceActivity : ComponentActivity() {
     // ---- helpers ----
 
     /** Visible texts of a widget in reading order (depth-first). */
-    private fun texts(v: android.view.View): List<String> = when (v) {
-        is android.widget.TextView -> if (v.visibility == android.view.View.VISIBLE) listOf(v.text.toString()) else emptyList()
+    private fun texts(v: View): List<String> = when (v) {
+        is TextView -> if (v.visibility == View.VISIBLE) listOf(v.text.toString()) else emptyList()
         is ViewGroup -> (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
         else -> emptyList()
     }
 
+    private fun time(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(clock).lowercase()
+
     private fun label(pkg: String) = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
 
-    private companion object { const val CONFIGURE = 41 }
-}
+    private val icons = HashMap<String, androidx.compose.ui.graphics.ImageBitmap?>()
+    private fun icon(pkg: String) = icons.getOrPut(pkg) {
+        runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()?.toBitmap((32 * resources.displayMetrics.density).toInt())?.asImageBitmap()
+    }
 
-private val Gain = Color(0xFF4BE08F)
-private val Loss = Color(0xFFFF6B6B)
+    private companion object {
+        const val CONFIGURE = 41
+        const val KITE = "com.zerodha.kite3"
+    }
+}
 
 private fun Drawable.toBitmap(px: Int): Bitmap {
     val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
     setBounds(0, 0, px, px)
     draw(Canvas(b))
     return b
-}
-
-/** The halo's glow colour: the app icon's most vivid colour, lifted so it glows on black. */
-internal fun tintOf(icon: Bitmap): Color {
-    val small = Bitmap.createScaledBitmap(icon, 16, 16, true)
-    var best = 0
-    var bestScore = -1f
-    val hsv = FloatArray(3)
-    for (y in 0 until 16) for (x in 0 until 16) {
-        val c = small.getPixel(x, y)
-        if (android.graphics.Color.alpha(c) < 200) continue
-        android.graphics.Color.colorToHSV(c, hsv)
-        val score = hsv[1] * hsv[2]
-        if (score > bestScore) { bestScore = score; best = c }
-    }
-    if (bestScore < 0.15f) return BooBlue // grey/white icon: use Boo's blue
-    android.graphics.Color.colorToHSV(best, hsv)
-    hsv[2] = maxOf(hsv[2], 0.85f)
-    return Color(android.graphics.Color.HSVToColor(hsv))
 }

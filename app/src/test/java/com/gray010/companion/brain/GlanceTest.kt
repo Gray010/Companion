@@ -1,20 +1,38 @@
 package com.gray010.companion.brain
 
 import com.gray010.companion.brain.Glance.Money
-import com.gray010.companion.brain.Glance.OnUnlock
+import com.gray010.companion.brain.Glance.Section
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class GlanceTest {
 
-    @Test fun unlockRuleNeedsBothNewAndAway() {
-        assertEquals(OnUnlock.Pop, Glance.onUnlock(lockedMinutes = 45, newSinceLastLook = true, waiting = 3))
-        assertEquals(OnUnlock.Notify, Glance.onUnlock(lockedMinutes = 5, newSinceLastLook = true, waiting = 3))   // quick re-unlock
-        assertEquals(OnUnlock.Notify, Glance.onUnlock(lockedMinutes = 90, newSinceLastLook = false, waiting = 3)) // already seen
-        assertEquals(OnUnlock.Nothing, Glance.onUnlock(lockedMinutes = 90, newSinceLastLook = true, waiting = 0))
-        assertEquals(OnUnlock.Pop, Glance.onUnlock(lockedMinutes = 30, newSinceLastLook = true, waiting = 1))     // boundary
+    private fun ist(day: Int, h: Int, m: Int) = ZonedDateTime.of(2026, 11, day, h, m, 0, 0, ZoneId.of("Asia/Kolkata"))
+
+    @Test fun orderFollowsHisDay() {
+        val (msgs, money, upd, tasks) = listOf(Section.Messages, Section.Money, Section.Updates, Section.Tasks)
+        assertEquals(listOf(money, msgs, upd, tasks), Glance.order(ist(26, 10, 0), taskDueSoon = false))  // Thu, market open
+        assertEquals(listOf(msgs, money, upd, tasks), Glance.order(ist(26, 16, 5), taskDueSoon = false))  // after close
+        assertEquals(listOf(msgs, money, upd, tasks), Glance.order(ist(28, 11, 0), taskDueSoon = false))  // Saturday
+        assertEquals(listOf(tasks, money, msgs, upd), Glance.order(ist(26, 9, 15), taskDueSoon = true))   // due reminder beats market
+        assertEquals(listOf(msgs, money, upd, tasks), Glance.order(ist(26, 15, 31), taskDueSoon = false)) // boundary: closed
     }
+
+    @Test fun taskLines() {
+        assertEquals("Call the lab" to 1_700_000_000_000L, Glance.task("Call the lab\t1700000000000"))
+        assertEquals("Renew licence" to null, Glance.task("Renew licence"))
+        assertTrue(Glance.dueSoon(now + 59 * 60_000L, now))
+        assertTrue(Glance.dueSoon(now - 5 * 60_000L, now)) // overdue counts
+        assertFalse(Glance.dueSoon(now + 61 * 60_000L, now))
+        assertFalse(Glance.dueSoon(null, now))
+    }
+
+    private val now = 1_800_000_000_000L
 
     @Test fun booLine() {
         assertEquals("All quiet. Go touch grass.", Glance.line(emptyList(), 0))

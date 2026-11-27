@@ -41,7 +41,7 @@ Rules that apply to every phase: no INTERNET permission (CI enforces it), batter
 - **Verify:** `./gradlew test` passes; report how many of the ~50 commands rules handle alone.
 - **Guard:** No model loaded for anything rules can handle.
 
-## Phase 6: Pet + unlock glance (6a Boo + talk ✅ 2026-11-26; 6b glance, 6c widget, 6d bubble + assistant to do)
+## Phase 6: Pet + catch-up (6a Boo + talk ✅ 2026-11-26; 6b floater + catch-up sheet (mockup C) ✅ 2026-11-27, pending his phone test; 6c widget, 6d side key + assistant to do)
 **How this serves the primary goal:** This is the thing he looks at: the pet and the catch-up screen.
 
 - **What:** Ask first: pet's name, look, character (not discussed yet). Then: pet screen (own UI, not One UI), home-screen pet widget, floating bubble, unlock glance (predicted apps from UsageStats, hosted widgets, notification-derived info, forgotten tasks). Personality that reacts to his day and grows; no needs, guilt or dying.

@@ -3,11 +3,31 @@ package com.gray010.companion
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.gray010.companion.brain.Glance.Section
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,72 +35,91 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Renders screens as PNGs under build/screens (synthetic data) so the design can be checked without a phone. */
+/**
+ * Renders the catch-up as PNGs under build/screens with the mockup's own sample data, in the mockup's frame
+ * (412x915 at 2x), so the build can be laid next to docs/mockups/C-bottom-sheet.png without a phone.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w384dp-h832dp-xxhdpi") // S23 Ultra at its default FHD+ resolution
+@Config(sdk = [34], qualifiers = "w412dp-h915dp-xhdpi")
 class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun icon(color: Int): ImageBitmap {
-        val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-        Canvas(b).drawRoundRect(0f, 0f, 96f, 96f, 24f, 24f, Paint().apply { this.color = color; isAntiAlias = true })
+    /** The comp's placeholder tiles: a coloured square with the app's letter. */
+    private fun tile(color: Int, letter: String): ImageBitmap {
+        val b = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawColor(color)
+        c.drawText(letter, 32f, 42f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0xFFFFFFFF.toInt(); textSize = 28f; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD })
         return b.asImageBitmap()
     }
 
-    private val wa = icon(0xFF25D366.toInt())
-    private val kite = icon(0xFFFF5722.toInt())
-    private val amazon = icon(0xFFFF9900.toInt())
-    private val tg = icon(0xFF2AABEE.toInt())
+    private val wa = tile(0xFF25D366.toInt(), "W")
+    private val tg = tile(0xFF2AABEE.toInt(), "T")
+    private val kiteIcon = tile(0xFFFF5722.toInt(), "K")
 
-    private fun items(vararg t: Pair<String, String>) = t.map { HaloItem(it.first, it.second, "12 min ago") }
-
-    private val busy = GlanceState(
-        line = "Since 2:10 pm: WhatsApp and 3 others, 9 things. Plus 2 tasks you forgot. Kite's green.",
-        halos = listOf(
-            Halo("wa", "WhatsApp", wa, androidx.compose.ui.graphics.Color(0xFF3DF08A), items("Mom" to "Call me after clinic", "Tutors group" to "Rahul: batch timing?", "Mom" to "Bring dahi", "Priya" to "Sent the fees list", "Tutors group" to "Neha: ok")),
-            Halo("kite", "Kite", kite, androidx.compose.ui.graphics.Color(0xFF4BE08F), items("Order executed" to "Bought 5 HDFCBANK @ 1,642.10"), hasWidget = true, note = "Today +₹1,240.50"),
-            Halo("amz", "Amazon", amazon, androidx.compose.ui.graphics.Color(0xFFFFB13D), items("Arriving today" to "Probe covers, by 8 pm")),
-            Halo("tg", "Telegram", tg, androidx.compose.ui.graphics.Color(0xFF5CC8FF), items("Screener" to "3 new breakouts: TATAPOWER, IRCTC, LT", "Screener" to "RSI alert: INFY")),
-            Halo("tasks", "Tasks", null, BooBlue, items("Renew clinic license" to "", "Reply to tutor applications" to ""), HaloKind.Tasks),
+    private val comp = CatchUpState(
+        since = "2:10 pm",
+        kite = Kite("+₹1,240.50", up = true, updated = "4:05 pm"),
+        groups = listOf(
+            Group(Section.Messages, listOf(
+                Line("mom", wa, "Mom", "Call me after clinic", 3, "4:02 pm"),
+                Line("scr", tg, "Screener", "3 breakouts: TATAPOWER, IRCTC, LT", 2, "3:41 pm"),
+                Line("tut", wa, "Tutors group", "Rahul: batch timing tomorrow?", 4, "3:10 pm"),
+            )),
+            Group(Section.Money, emptyList()),
+            Group(Section.Updates, emptyList()),
         ),
-        upNext = listOf(UpNextApp("kite", "Kite", kite), UpNextApp("wa", "WhatsApp", wa), UpNextApp("amz", "Amazon", amazon), UpNextApp("tg", "Telegram", tg)),
-        usageAccess = true,
+        tasks = listOf(TaskLine("a", "Call the lab", "5:00 pm"), TaskLine("b", "Renew clinic licence", null)),
+        tasksFirst = false,
     )
 
-    @Test fun glanceBusy() {
-        compose.setContent { GlanceScreen(busy, Mood.Happy, "Boo", GlanceActions(), reduceMotion = true) } // static frame = the settled layout
-        compose.onRoot().captureRoboImage("build/screens/glance-busy.png")
+    /** The comp's frame: a blurred light app behind a 62% scrim, the sheet 640dp tall, the floater at y=180. */
+    @Composable
+    private fun Frame(state: CatchUpState, tab: Tab = Tab.All, reply: Reply? = null, count: Int = 9) {
+        Box(Modifier.fillMaxSize().background(Color(0xFFEEF1F5))) {
+            Column(Modifier.fillMaxSize().blur(1.5.dp)) {
+                Box(Modifier.fillMaxWidth().height(56.dp).background(Color.White))
+                repeat(3) { Box(Modifier.padding(horizontal = 14.dp, vertical = 5.dp).fillMaxWidth().height(72.dp).background(Color.White, RoundedCornerShape(12.dp))) }
+            }
+            Box(Modifier.fillMaxSize().background(Scrim))
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(640.dp)
+                    .border(1.dp, SheetEdge, SheetShape).background(SheetBg, SheetShape),
+            ) { CatchUp(state, tab, {}, reply, "Boo", CatchUpActions()) }
+            AndroidView(
+                factory = { Floater(it) {}.apply { this.count = count } },
+                modifier = Modifier.offset(x = (412 - 54 - 12).dp, y = (180 - 12).dp).size(84.dp),
+            )
+        }
     }
 
-    @Test fun glanceOverflow() {
-        val extra = listOf(
-            Halo("gm", "Gmail", icon(0xFFEA4335.toInt()), androidx.compose.ui.graphics.Color(0xFFFF6B5E), items("ADA" to "Standards of Care 2027 published")),
-            Halo("cal", "Calendar", icon(0xFF4285F4.toInt()), androidx.compose.ui.graphics.Color(0xFF7FB0FF), items("Lecture" to "Saturday 10:00")),
+    private fun shot(name: String, content: @Composable () -> Unit) {
+        compose.setContent(content)
+        compose.onRoot().captureRoboImage("build/screens/$name.png")
+    }
+
+    @Test fun sheetLikeComp() = shot("c-sheet") { Frame(comp) }
+
+    @Test fun sheetMessagesTab() = shot("c-messages") { Frame(comp, Tab.Messages) }
+
+    @Test fun firstOpenIsSetup() = shot("c-setup") {
+        Frame(
+            CatchUpState(null, null, emptyList(), emptyList(), false, setup = listOf(
+                Setup("Let me read notifications", "WhatsApp, Kite, Amazon and co. Nothing leaves the phone. Blocked? App info › ⋮ › Allow restricted settings.", false) {},
+                Setup("Let me float on your screen", "So you can tap me from any app.", true) {},
+            )),
+            count = 0,
         )
-        compose.setContent { GlanceScreen(GlanceState(busy.line, busy.halos + extra, busy.upNext, true), Mood.Happy, "Boo", GlanceActions(), reduceMotion = true) }
-        compose.onRoot().captureRoboImage("build/screens/glance-overflow.png")
     }
 
-    @Test fun brief() {
-        val state = BriefState(
-            greeting = "Good evening!",
-            booLine = "Since 2:10 pm: 9 things. Kite's green, Mom's waiting.",
-            updates = listOf(
-                BriefUpdate("WhatsApp", wa, androidx.compose.ui.graphics.Color(0xFF3DF08A), "Mom", "Call me after clinic", 3),
-                BriefUpdate("Telegram", tg, androidx.compose.ui.graphics.Color(0xFF5CC8FF), "Screener", "3 breakouts: TATAPOWER, IRCTC, LT", 2),
-                BriefUpdate("Amazon", amazon, androidx.compose.ui.graphics.Color(0xFFFFB13D), "Arriving today", "Probe covers, by 8 pm", 1),
-            ),
-            pnl = com.gray010.companion.brain.Glance.Money("+₹1,240.50", up = true),
-            reminders = listOf(BriefReminder("Call the lab", "5:00 pm"), BriefReminder("Renew clinic license", null)),
-            tip = "Clinic's done. Reply to Mom before Kite eats your evening.",
-        )
-        compose.setContent { BriefScreen(state, "Boo", BriefActions(), reduceMotion = true) }
-        compose.onRoot().captureRoboImage("build/screens/brief.png")
+    @Test fun reminderDueJumpsUp() = shot("c-due") { Frame(CatchUpState(comp.since, comp.kite, comp.groups, comp.tasks, tasksFirst = true)) }
+
+    @Test fun confirmCard() = shot("c-confirm") {
+        Frame(comp, reply = Reply("Call who?", confirm = listOf(Option("Call Mom", "+91 98xxx xxx10") { "" }, Option("Call Mom (work)", "+91 11xxx xxx42") { "" })))
     }
 
-    @Test fun glanceQuiet() {
-        compose.setContent { GlanceScreen(GlanceState("All quiet. Go touch grass.", emptyList(), emptyList(), usageAccess = false), Mood.Chill, "Boo", GlanceActions()) }
-        compose.onRoot().captureRoboImage("build/screens/glance-quiet.png")
-    }
+    @Test fun moneyTabWithoutWidget() = shot("c-money-setup") { Frame(CatchUpState(null, null, comp.groups, emptyList(), false, addKite = {}, kiteIcon = kiteIcon), Tab.Money) }
+
+    @Test fun allQuiet() = shot("c-quiet") { Frame(CatchUpState(null, null, emptyList(), emptyList(), false), count = 0) }
 }

@@ -1,21 +1,30 @@
 package com.gray010.companion.brain
 
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
 /** Decisions for the unlock catch-up. Pure, so they're unit tested. */
 object Glance {
 
-    enum class OnUnlock { Pop, Notify, Nothing }
-
-    const val AWAY_MINUTES = 30L
+    /** Groups in the catch-up sheet. The Kite card always sits on top; these follow it. */
+    enum class Section { Messages, Money, Updates, Tasks }
 
     /**
-     * His rule: pop up full screen only when something new arrived since he last looked
-     * AND the phone was locked for [AWAY_MINUTES]+. Anything else waiting = a quiet notification.
+     * "Update based on my activities": reminders due within the hour (or overdue) jump to the top,
+     * Kite's group leads while NSE is open (Mon-Fri 9:15-15:30 IST), else messages lead.
      */
-    fun onUnlock(lockedMinutes: Long, newSinceLastLook: Boolean, waiting: Int): OnUnlock = when {
-        waiting == 0 -> OnUnlock.Nothing
-        newSinceLastLook && lockedMinutes >= AWAY_MINUTES -> OnUnlock.Pop
-        else -> OnUnlock.Notify
+    fun order(now: ZonedDateTime, taskDueSoon: Boolean): List<Section> {
+        val ist = now.withZoneSameInstant(ZoneId.of("Asia/Kolkata"))
+        val minute = ist.hour * 60 + ist.minute
+        val market = ist.dayOfWeek.value <= 5 && minute in (9 * 60 + 15)..(15 * 60 + 30)
+        val base = if (market) listOf(Section.Money, Section.Messages, Section.Updates) else listOf(Section.Messages, Section.Money, Section.Updates)
+        return if (taskDueSoon) listOf(Section.Tasks) + base else base + Section.Tasks
     }
+
+    /** A stored task line: "text" or "text<TAB>due epoch millis" (reminders). */
+    fun task(line: String): Pair<String, Long?> = line.substringBefore('\t') to line.substringAfter('\t', "").toLongOrNull()
+
+    fun dueSoon(due: Long?, nowMillis: Long) = due != null && due - nowMillis <= 60 * 60_000L
 
     /** A money figure read off a widget, e.g. "+₹1,240.50". [up] = gain. */
     data class Money(val text: String, val up: Boolean)

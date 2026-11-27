@@ -1,19 +1,23 @@
 # Design
 
-Recorded from the built app (2026-11-26). Platform: Android, Jetpack Compose, Material 3 components and type scale (Roboto).
+Recorded from the built app (2026-11-27). Platform: Android 14, Jetpack Compose + one plain View (the floater).
+The contract is the approved mockup C: `docs/mockups/C-bottom-sheet.png` (+ `.html`, `base.css`). Earlier looks (halos, glass brief, pet room) were rejected.
 
-## Boo
-- His generated art: `app/src/main/res/drawable-nodpi/boo.webp` (background cut out). Animated in code (`Boo.kt`): breathe, sway, blink, sassy half-lids, glowing antenna/tail/chest. Moods: Chill, Happy, Sassy.
-- Art colours: cream fur `#FEEFD9`, visor `#5C9CC5` / `#60ACD6` near the eyes, glow `#BFEFFF`.
+## Shape
+- **No home screen.** Boo floats on the screen edge (`Floater.kt`); tapping him opens the catch-up sheet (`GlanceActivity` + `CatchUp.kt`). The app icon opens the same sheet; missing permissions show as rows at its top, so the first open is the setup.
+- Floater: 60dp half-pill tucked 6dp past the edge, `#151B24`, 1dp border `#2C3644`, soft shadow; Boo's face in a 46dp circle (crop focal point 52% / 32%); count badge 20dp `#5AB4F0` on `#04121C`. Drag anywhere, snaps to the nearer edge, remembers its spot. Hosted by the notification listener: no extra service, no persistent notification.
+- Sheet: Material bottom sheet, 70% of the screen, `#12171E`, 1dp `#2A323D` edge, 22dp top corners, scrim `#04080E` at 62%. Order: handle, header (Boo 40dp, "Catch-up", "Since … · N items", Clear), segmented tabs All / Messages / Money / Tasks, Kite card, groups, "Tell Boo…" box at the bottom (confirm card before any action).
 
-## Two grounds
-- **Boo's room** (`MainActivity`): warm off-white `#FEF8EE` matching the art, ink text `#3A3F4B`, accent `#4FA3D6`. White speech bubble, rounded 20dp. Confirm card: white, "Do it" filled accent, Cancel outlined.
-- **Glance** (`GlanceScreen`, his pick): pure black `#000` (OLED-cheap), white text, secondary text 70% white. Sheets `#14181E`. Boo's own things in `#8FCBEF`.
+## Tokens
+- Text `#E8EDF4`, muted `#93A0B2` (6.9:1 on the sheet), accent `#5AB4F0`, gain `#4BE08F`, loss `#FF6B6B`.
+- Segmented control `#0C1015` / edge `#29313C`, selected `#1F2833`. Cards `#181E27`, row dividers `#1D242E`, secondary tiles `#1C2430` / `#2C3644`.
+- Type: Inter (bundled variable font, 400-700, 75 KB). Title 18/700, sub 13/400, row title 14/600, row text 13/400, meta 12/500 tabular, group labels 12/600 +0.02em, Kite figure 22/700 tabular.
+- Rows 60dp min, 16dp sides, 12dp gaps, 32dp app icons with 9dp corners. Controls keep the comp's 36dp height; Compose widens their tap area to 48dp.
 
-## Signature: halos
-Each app with news is a halo: dark disc `#0D1015`, app icon centred, 2dp ring and soft radial glow tinted from the app icon's most vivid colour (lifted to 85% value), count badge in the tint. Size 80dp + 6dp per update (max 128dp). Zigzag down two columns, biggest first; slow drift and breathing glow from one shared animation clock (stops when hidden). Tap opens a Material bottom sheet: updates (tap one to jump to it), Open button, the app's hosted widget.
+## Behaviour
+- Group order follows his day (`Glance.order`): reminders due within the hour first, Kite's group first while NSE is open, else messages. The Kite card always sits on top.
+- Clear hides what's there now (and zeroes the badge); it doesn't dismiss the phone's own notifications.
+- Nothing animates while idle. The only motion: the sheet's slide and the floater's snap (both follow the system animation scale).
 
-## Rules
-- Touch targets 48dp+. Text in sp via the Material type scale.
-- Animate only while visible. No decorative motion beyond Boo and the halos.
-- Screenshots: `./gradlew testDebugUnitTest --tests '*ScreenshotTest*'` writes `app/build/screens/*.png` (synthetic data).
+## Check
+`./gradlew testDebugUnitTest --tests '*ScreenshotTest*'` writes `app/build/screens/c-*.png` in the mockup's 412x915 frame with its sample data.
