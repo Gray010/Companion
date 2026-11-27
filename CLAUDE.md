@@ -106,5 +106,4 @@ The build plan is `docs/PLAN.md`.
 | Step 6 split into 6a Boo + talk, 6b unlock glance, 6c home widget, 6d bubble + default assistant | Claude's proposal, user said "go 6a" |
 | Merge each finished step straight into main | User: "merge it directly" |
 | Actions: Boo shows a confirm card and asks before every action until the brain is trained; revisit auto-run after step 7 | User: "Ask and show for now, until its trained" (2026-11-27) |
-| No pull requests; push finished work straight to main | User: "stop with the Pull requests" |
-| Skills live in the repo (`.claude/skills/`, sources in SOURCES.md), not the claude.ai account | User: "We will use them from Github only" |
+| Skills live in the repo (`.claude/skills/`, grouped by folder prefix ml-/control-/widget-/background-/perf-/light-/ui-/core-; index in README.md, sources in SOURCES.md), not the claude.ai account | User: "We will use them from Github only" |
