@@ -64,7 +64,7 @@ class Actions(private val ctx: Context) {
                 "brightness" -> brightness(p.getValue("level") == "up")
                 "open_setting" -> setting(p.getValue("setting"))
                 "play_media" -> media(p.getValue("command"))
-                "show_glance" -> Reply("The catch-up screen lands in the next update. Patience, human.", Mood.Sassy)
+                "show_glance" -> start(Intent(ctx, GlanceActivity::class.java).putExtra("tab", p["section"]), "Here's what you missed.")
                 else -> Reply("I know that one, but my paws can't do it yet.")
             }
         } catch (e: SecurityException) {
@@ -84,6 +84,7 @@ class Actions(private val ctx: Context) {
         }
         val id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
         am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), Alarms.reminder(ctx, id, text))
+        saveTask("$text\t${at.toInstant().toEpochMilli()}") // shows under Tasks with its time until he ticks it
         return Reply("Got it. ${at.format(hhmm)}: $text.", Mood.Happy)
     }
 
@@ -151,9 +152,13 @@ class Actions(private val ctx: Context) {
     }
 
     private fun addTask(text: String): Reply {
-        val tasks = prefs.getString("tasks", "").orEmpty().lines().filter { it.isNotBlank() } + text
-        prefs.edit().putString("tasks", tasks.joinToString("\n")).apply()
+        saveTask(text)
         return Reply("Noted. I'll nag you about \"$text\" later.", Mood.Happy)
+    }
+
+    private fun saveTask(line: String) {
+        val tasks = prefs.getString("tasks", "").orEmpty().lines().filter { it.isNotBlank() } + line
+        prefs.edit().putString("tasks", tasks.joinToString("\n")).apply()
     }
 
     // --- phone controls ---

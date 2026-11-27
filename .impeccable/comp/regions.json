@@ -1,0 +1,18 @@
+{ "regions": [
+  { "id": "boo-peek", "kind": "plate", "pixelBox": {"x": 70, "y": 25, "w": 500, "h": 345}, "note": "Boo happy, closed smiling eyes, paws over the panel edge, glowing tail" },
+  { "id": "bubble", "kind": "chrome", "pixelBox": {"x": 595, "y": 105, "w": 535, "h": 205}, "note": "dark glass speech bubble with blue rim and tail toward Boo" },
+  { "id": "greeting", "kind": "text", "pixelBox": {"x": 676, "y": 158, "w": 300, "h": 58}, "note": "greeting line Good Morning!, bold white" },
+  { "id": "bubble-line", "kind": "text", "pixelBox": {"x": 680, "y": 216, "w": 400, "h": 50}, "note": "Here's your day at a glance..." },
+  { "id": "panel", "kind": "chrome", "container": true, "pixelBox": {"x": 52, "y": 338, "w": 1110, "h": 890}, "note": "navy glass panel, glowing blue-violet rim" },
+  { "id": "title-icon", "kind": "control", "pixelBox": {"x": 112, "y": 388, "w": 82, "h": 74}, "note": "calendar icon, blue line" },
+  { "id": "title", "kind": "text", "pixelBox": {"x": 218, "y": 398, "w": 290, "h": 58}, "note": "panel title Today's Brief, bold white rounded" },
+  { "id": "close", "kind": "control", "pixelBox": {"x": 1082, "y": 362, "w": 48, "h": 48}, "note": "thin light X close button, top right of panel" },
+  { "id": "schedule", "kind": "chrome", "pixelBox": {"x": 94, "y": 476, "w": 522, "h": 370}, "note": "schedule card: title, divider, three timed rows" },
+  { "id": "card-title", "kind": "text", "pixelBox": {"x": 194, "y": 505, "w": 228, "h": 46}, "note": "card title Your Schedule, bold white" },
+  { "id": "weather", "kind": "chrome", "pixelBox": {"x": 630, "y": 470, "w": 496, "h": 168}, "note": "weather card: icon, 28C, divider, message" },
+  { "id": "reminders", "kind": "chrome", "pixelBox": {"x": 630, "y": 653, "w": 496, "h": 194}, "note": "reminders card: check icon, title, two circle rows" },
+  { "id": "tip", "kind": "chrome", "pixelBox": {"x": 94, "y": 874, "w": 1032, "h": 182}, "note": "Boo's tip card: bulb, title, two lines" },
+  { "id": "boo-lying", "kind": "plate", "pixelBox": {"x": 755, "y": 858, "w": 380, "h": 235}, "note": "Boo lying down, winking, heart" },
+  { "id": "got-it", "kind": "control", "pixelBox": {"x": 342, "y": 1088, "w": 400, "h": 112}, "note": "Got it! pill button, blue gradient, white rim" },
+  { "id": "settings", "kind": "control", "pixelBox": {"x": 766, "y": 1086, "w": 114, "h": 114}, "note": "round settings button, outline" }
+] }

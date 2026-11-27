@@ -37,6 +37,8 @@ object Rules {
         // reminders: "remind me to X at 5" / "remind me in 20 min to X"
         Regex("""remind me to (.+) at $TIME""") to { g -> clock(g[2], pmGuess = true)?.let { cmd("set_reminder", "text" to g[1], "time" to it) } },
         Regex("""remind me in $DUR to (.+)""") to { g -> cmd("set_reminder", "text" to g[3], "time" to "+" + dur(g[1], g[2])) },
+        Regex("""remind me at $TIME to (.+)""") to { g -> clock(g[1], pmGuess = true)?.let { cmd("set_reminder", "text" to g[2], "time" to it) } },
+        Regex("""remind me to (.+) in $DUR""") to { g -> cmd("set_reminder", "text" to g[1], "time" to "+" + dur(g[2], g[3])) },
 
         // timers: "set a timer for 10 minutes" / "timer 45 min for gym" / "5 min timer"
         Regex("""(?:set )?(?:a )?timer (?:for )?$DUR(?: for (.+))?""") to { g -> timer(g[1], g[2], g[3]) },
@@ -44,6 +46,8 @@ object Rules {
 
         // alarms: only the unambiguous "wake me up at 6:45"; alarms with days go to the model
         Regex("""wake me(?: up)? at $TIME""") to { g -> clock(g[1], pmGuess = false)?.let { cmd("set_alarm", "time" to it) } },
+        Regex("""(?:set )?(?:an |the )?alarm (?:for|at) $TIME""") to { g -> clock(g[1], pmGuess = false)?.let { cmd("set_alarm", "time" to it) } },
+        Regex("""set (?:an |the )?alarm $TIME""") to { g -> clock(g[1], pmGuess = false)?.let { cmd("set_alarm", "time" to it) } },
 
         // open / call / navigate
         Regex("""open ((?!the |my |that |last )[a-z0-9]+(?: [a-z0-9]+)?)""") to { g -> cmd("open_app", "app" to g[1]) },
