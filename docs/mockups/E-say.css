@@ -1,0 +1,8 @@
+.say{position:absolute;z-index:4;right:66px;max-width:250px;background:#151B24;border:1px solid #2C3644;border-radius:16px 16px 4px 16px;padding:10px 12px;box-shadow:0 8px 22px rgba(0,0,0,.35);font:400 14px/1.4 Inter;color:#E8EDF4}
+.say .who{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.say .who .ico{width:20px;height:20px;border-radius:6px;font-size:11px}
+.say .who b{font:600 13px Inter}.say .who span{font:500 11px Inter;color:#93A0B2;margin-left:auto}
+.say .tagw{display:inline-block;font:600 13px Inter;color:#5AB4F0;background:#1A2a3a;border-radius:8px;padding:3px 8px}
+.say .acts{display:flex;gap:6px;margin-top:8px}
+.say .acts div{flex:1;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font:600 13px Inter}
+.tag{position:absolute;z-index:9;font:600 12px Inter;color:#04121c;background:#5AB4F0;border-radius:8px;padding:4px 8px}
