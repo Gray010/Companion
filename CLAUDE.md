@@ -3,9 +3,11 @@
 Project context for Claude. Sections 1-8 come from handoff #1 (`docs/handoff-1.md`), updated with decisions made since.
 Follow sections 3, 4 and 5 in every reply. Use section 8 values exactly. Don't re-suggest anything in section 7.
 The build plan is `docs/PLAN.md`.
+Checked facts with sources are in `docs/facts.md` (and Android APIs in `docs/apis.md`): read them before searching, add every new lookup there.
 
 ## Build & check
 - Build: `./gradlew assembleDebug` (needs `local.properties` with `sdk.dir`, or `ANDROID_HOME`).
+- Cloud env "companion" has a setup script that installs the SDK and writes `local.properties`. If Maven Central rate-limits (429), rely on the GitHub Actions run for tests.
 - CI: `.github/workflows/build.yml` builds the debug APK on every push, fails if the APK asks for INTERNET, and uploads it as `companion-debug-apk`.
 - Package: `com.gray010.companion`. minSdk 34 and targetSdk 34 (Android 14), compileSdk 36. Kotlin 2.0.21, AGP 8.13.2, Gradle 8.14.3, Compose BOM 2024.12.01.
 
