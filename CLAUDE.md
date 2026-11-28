@@ -106,7 +106,7 @@ Checked facts with sources are in `docs/facts.md` (and Android APIs in `docs/api
 | Statement of intent (sections 1 + 6) accepted; the 8-step plan in docs/PLAN.md approved | User said "yes to all 8" |
 | All five setup parts done at once: repo, CLAUDE.md, docs, Actions workflow, Android 14 skeleton | User's call |
 | Android SDK installed in the cloud session (env "companion" allows dl.google.com) so builds are checked before pushing | User approved |
-| Pet: Boo, a cute little furry robot cat; soft 2D; cream fur with sky-blue panels/eyes; chill + sassy; renamable in the app | User's picks (2026-11-26) |
+| Pet: Boo, a round sky-blue fuzz ball with big curious eyes and a small smile, nothing else on him; chill + sassy; renamable in the app. Art = his image (docs/mockups/his-fuzz-boo-art.png, background removed) → `boo_peek.webp` (face) + `ic_boo_art.webp` (icon). Replaces the robot cat | User (2026-11-28): "We are changing Boo's design"; sent the art, "Remove background and use this" |
 | Step 6 split into 6a Boo + talk, 6b unlock glance, 6c home widget, 6d bubble + default assistant | Claude's proposal, user said "go 6a" |
 | Merge each finished step straight into main | User: "merge it directly" |
 | Actions: Boo shows a confirm card and asks before every action until the brain is trained; revisit auto-run after step 7 | User: "Ask and show for now, until its trained" (2026-11-27) |

@@ -27,7 +27,7 @@ Glanced at right after unlock, often for a few seconds. Commands are typed now; 
 - Action list: docs/actions.md. Test commands: docs/test-commands.md.
 
 ## Brand Commitments
-- Pet: Boo (renamable), a cute little furry robot cat. Soft 2D. Cream fur, sky-blue visor, ear panels, antenna, chest panel and glowing tail tip. Art: app/src/main/res/drawable-nodpi/boo.webp (his generated image).
+- Pet: Boo (renamable), a round sky-blue fuzz ball with big curious eyes and a small smile. Art: his image (docs/mockups/his-fuzz-boo-art.png, background removed) → app/src/main/res/drawable-nodpi/boo_peek.webp and ic_boo_art.webp.
 - Personality: chill with a sassy streak. Short lines, teasing, never mean. Reacts to his day and grows; no needs, guilt or dying.
 - Own original UI. Not One UI's look.
 
