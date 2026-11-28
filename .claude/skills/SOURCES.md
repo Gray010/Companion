@@ -76,3 +76,4 @@ Copied unchanged on 2026-11-27 (markdown only, scanned: no scripts or network ca
 - android-accessibility: https://github.com/new-silvermoon/awesome-android-agent-skills (Apache)
 - rive-rigging-components: https://github.com/rogergmg/rive-rigging-components (MIT)
 - security-audit: https://github.com/cloudflare/security-audit-skill @c1c8a8c (MIT)
+- elephant-goldfish-model (8 egm-* skills + 10 reviewer agents + resources/docs): https://github.com/google/elephant-goldfish-model @4693375 (Apache-2.0). Copied 2026-11-28 with path edits only: plugin root `${CLAUDE_PLUGIN_ROOT}` -> `.claude/egm`, `../../` -> `../../egm/`, sibling links -> `core-egm-*`, `egm:egm-*` agent names -> `egm-*`. Reviewer agents are read-only (Read/Grep/Glob); synthesizer adds Agent + Write; bootstrap orchestrator adds Bash/Write/Edit. Not copied: tests, site, release scripts, CI.

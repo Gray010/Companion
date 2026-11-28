@@ -88,3 +88,4 @@ Claude Code only loads skills one folder deep (`.claude/skills/<name>/SKILL.md`)
 - `core-footgun-scan`
 - `core-android-ci-distribution`
 - `core-security-audit` (Cloudflare: security audit of the codebase)
+- `core-egm-brainstorm`, `core-egm-draft`, `core-egm-review`, `core-egm-review-loop`, `core-egm-resolve`, `core-egm-lite`, `core-egm-bootstrap`, `core-egm-drift-report` (Google Elephant-Goldfish Model: full-context "elephant" drafts a design, fresh-context "goldfish" subagents review it blind). Shared files: `.claude/egm/` (personas, standards, docs); reviewer subagents: `.claude/agents/`.
