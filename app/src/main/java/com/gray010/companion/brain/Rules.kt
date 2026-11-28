@@ -10,7 +10,7 @@ data class Command(val action: String, val params: Map<String, String> = emptyMa
 object Rules {
 
     fun parse(input: String): Command? {
-        val text = input.trim().lowercase().trimEnd('?', '!', '.')
+        val text = input.trim().lowercase().trimEnd('?', '!', '.').replace(Regex("""^(?:reminder|rem)\b"""), "remind")
         if (NEVER.any { it.containsMatchIn(text) }) return Command("refuse")
         for ((regex, build) in RULES) {
             val m = regex.matchEntire(text) ?: continue
@@ -72,6 +72,8 @@ object Rules {
         Regex("""turn off (?:do not disturb|dnd)|(?:do not disturb|dnd) off""") to { _ -> cmd("do_not_disturb", "state" to "off") },
 
         // keyword-first short forms (his style: 1-2 words). Anything with a day/date goes to the model.
+        Regex("""remind $DUR""") to { g -> cmd("set_reminder", "text" to "Reminder", "time" to "+" + dur(g[1], g[2])) },
+        Regex("""remind $TIME""") to { g -> clock(g[1], pmGuess = true)?.let { cmd("set_reminder", "text" to "Reminder", "time" to it) } },
         Regex("""remind (?!me )(.+) $DUR""") to { g -> cmd("set_reminder", "text" to g[1], "time" to "+" + dur(g[2], g[3])) },
         Regex("""remind (?!me )(.+) $TIME""") to { g -> if (lastWord(g[1]) in DAY_WORDS) null else clock(g[2], pmGuess = true)?.let { cmd("set_reminder", "text" to g[1], "time" to it) } },
         Regex("""(?:timer|t) (\d+)(?: ([a-z]+))?""") to { g -> timer(g[1], "min", g[2]) },

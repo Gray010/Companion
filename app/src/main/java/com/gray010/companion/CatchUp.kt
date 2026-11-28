@@ -70,17 +70,17 @@ val SheetBg = Color(0xFF12171E)
 val SheetEdge = Color(0xFF2A323D)
 val Scrim = Color(0x9E04080E) // rgba(4,8,14,.62)
 private val Handle = Color(0xFF3A4452)
-private val Divider = Color(0xFF1D242E)
-private val Fg = Color(0xFFE8EDF4)
-private val Muted = Color(0xFF93A0B2) // 6.9:1 on the sheet
-private val Accent = Color(0xFF5AB4F0)
-private val OnAccent = Color(0xFF04121C)
+internal val Divider = Color(0xFF1D242E)
+internal val Fg = Color(0xFFE8EDF4)
+internal val Muted = Color(0xFF93A0B2) // 6.9:1 on the sheet
+internal val Accent = Color(0xFF5AB4F0)
+internal val OnAccent = Color(0xFF04121C)
 private val Gain = Color(0xFF4BE08F)
 private val Loss = Color(0xFFFF6B6B)
 private val SegBg = Color(0xFF0C1015)
-private val SegEdge = Color(0xFF29313C)
+internal val SegEdge = Color(0xFF29313C)
 private val SegOn = Color(0xFF1F2833)
-private val CardBg = Color(0xFF181E27)
+internal val CardBg = Color(0xFF181E27)
 private val TileBg = Color(0xFF1C2430)
 private val TileEdge = Color(0xFF2C3644)
 private val Check = Color(0xFF5B6778)
@@ -90,17 +90,17 @@ val SheetShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
 @OptIn(ExperimentalTextApi::class) // variable-font weights; stable on API 26+, which we exceed
 private fun inter(w: Int) = Font(R.font.inter, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
 private val Inter = FontFamily(inter(400), inter(500), inter(600), inter(700))
-private fun type(size: TextUnit, weight: Int, color: Color = Fg, nums: Boolean = false) =
+internal fun type(size: TextUnit, weight: Int, color: Color = Fg, nums: Boolean = false) =
     TextStyle(fontFamily = Inter, fontSize = size, fontWeight = FontWeight(weight), color = color, fontFeatureSettings = if (nums) "tnum" else null)
 
-private val Title = type(18.sp, 700)
-private val Sub = type(13.sp, 400, Muted)
-private val RowTitle = type(14.sp, 600)
-private val RowText = type(13.sp, 400, Muted)
-private val Meta = type(12.sp, 500, Muted, nums = true)
-private val Label = type(12.sp, 600, Muted).copy(letterSpacing = 0.02.em)
+internal val Title = type(18.sp, 700)
+internal val Sub = type(13.sp, 400, Muted)
+internal val RowTitle = type(14.sp, 600)
+internal val RowText = type(13.sp, 400, Muted)
+internal val Meta = type(12.sp, 500, Muted, nums = true)
+internal val Label = type(12.sp, 600, Muted).copy(letterSpacing = 0.02.em)
 private val Seg = type(13.sp, 600, Muted)
-private val Button = type(14.sp, 600, OnAccent)
+internal val Button = type(14.sp, 600, OnAccent)
 
 // ---- what the sheet shows ----
 
@@ -112,6 +112,9 @@ class Group(val section: Section, val lines: List<Line>)
 class TaskLine(val raw: String, val text: String, val due: String?)
 
 class Kite(val figure: String, val up: Boolean, val updated: String)
+
+/** An app he's likely to open now (from Usage access). */
+class NextApp(val label: String, val icon: ImageBitmap?, val open: () -> Unit)
 
 /** A permission Boo still needs, shown as a row at the top (the app has no separate setup screen). */
 class Setup(val title: String, val text: String, val isBoo: Boolean, val icon: ImageBitmap? = null, val fix: () -> Unit)
@@ -127,7 +130,9 @@ class CatchUpState(
     val setup: List<Setup> = emptyList(),
     val addKite: (() -> Unit)? = null, // Kite is installed but its widget isn't pinned yet
     val kiteIcon: ImageBitmap? = null,
-    val kiteWaiting: Boolean = false, // widget pinned, no number read off it yet
+    val kiteHint: String? = null, // a source is set up (widget or screen reading) but no number read yet
+    val next: List<NextApp> = emptyList(),
+    val seen: (() -> Unit)? = null, // opens "What Boo read" (screen reading is on)
     val quiet: String = "All quiet. Go touch grass.",
 ) {
     val items = groups.sumOf { g -> g.lines.sumOf { it.count } } + tasks.size
@@ -211,9 +216,13 @@ private fun LazyListScope.body(state: CatchUpState, tab: Tab, actions: CatchUpAc
     }
     val showKite = tab == Tab.All || tab == Tab.Money
     if (showKite) state.kite?.let { k -> item(key = "kite") { KiteCard(k) } }
+    if (tab == Tab.All && state.next.isNotEmpty()) {
+        item(key = "label:UP NEXT") { Text("UP NEXT", style = Label, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() }) }
+        item(key = "next") { NextRow(state.next) }
+    }
     if (tab == Tab.Money) {
         state.addKite?.let { add -> item(key = "addKite") { SetupRow(Setup("Show Kite's P&L here", "Pin Kite's widget once. I read the number off it, nothing leaves the phone.", false, state.kiteIcon, add)) } }
-        if (state.kiteWaiting && state.kite == null) item(key = "kiteWait") { Note("Kite's widget hasn't shown a number yet. Open Kite once so it logs in.") }
+        if (state.kite == null) state.kiteHint?.let { h -> item(key = "kiteWait") { Note(h) } }
     }
     val groups = when (tab) {
         Tab.All -> state.groups
@@ -234,8 +243,32 @@ private fun LazyListScope.body(state: CatchUpState, tab: Tab, actions: CatchUpAc
     if (empty) when (tab) {
         Tab.All -> if (state.setup.isEmpty() && state.kite == null) item(key = "quiet") { Note(state.quiet) }
         Tab.Messages -> item(key = "none") { Note("No messages waiting.") }
-        Tab.Money -> if (state.kite == null && state.addKite == null && !state.kiteWaiting) item(key = "none") { Note("Nothing from Kite.") }
+        Tab.Money -> if (state.kite == null && state.addKite == null && state.kiteHint == null) item(key = "none") { Note("Nothing from Kite.") }
         Tab.Tasks -> item(key = "none") { Note("No tasks. Tell me one below.") }
+    }
+    if (tab == Tab.All) state.seen?.let { open ->
+        item(key = "seen") {
+            Text(
+                "What I read ›", style = Meta.copy(color = Accent),
+                modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "See what Boo read", onClick = open).padding(horizontal = 16.dp, vertical = 16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NextRow(apps: List<NextApp>) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        apps.forEach { a ->
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Open ${a.label}", onClick = a.open).padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp))) { a.icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(40.dp)) } }
+                Text(a.label, style = Meta.copy(color = Fg), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp))
+            }
+        }
+        repeat(4 - apps.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 

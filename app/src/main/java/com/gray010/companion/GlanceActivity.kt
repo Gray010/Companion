@@ -1,8 +1,11 @@
 package com.gray010.companion
 
 import android.app.ActivityOptions
+import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
@@ -40,6 +43,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import com.gray010.companion.brain.Glance
 import com.gray010.companion.brain.Glance.Section
+import com.gray010.companion.brain.Predict
 import com.gray010.companion.brain.Rules
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -64,6 +68,7 @@ class GlanceActivity : ComponentActivity() {
     private var tab by mutableStateOf(Tab.All)
     private var reply by mutableStateOf<Reply?>(null)
     private var lastCommand = ""
+    private var next = emptyList<NextApp>() // read once per open: two weeks of usage events isn't free
     private var pendingWidget: Pair<String, Int>? = null // (package, widget id) while he approves/configures it
     private val readers = HashMap<String, AppWidgetHostView>() // off-screen widget views we read text from (Kite's P&L)
 
@@ -125,6 +130,7 @@ class GlanceActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         BooNotifications.instance?.refreshFloater() // he may have just granted "Appear on top"
+        next = nextApps()
         state = load()
         // Widgets may deliver their content a moment after the host starts listening; read again once.
         window.decorView.postDelayed({ if (!isFinishing) state = load() }, 1500)
@@ -144,6 +150,13 @@ class GlanceActivity : ComponentActivity() {
         if (!Settings.canDrawOverlays(this)) setup += Setup(
             "Let me float on your screen", "So you can tap me from any app.", true,
         ) { start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+        val eyes = BooEyes.on(this)
+        if (!eyes) setup += Setup(
+            "Let me read your screen", "So I know what you're up to. Banking apps start off, passwords never. Blocked? App info › ⋮ › Allow restricted settings.", true,
+        ) { start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } // the per-service page isn't public API; he taps Installed apps › Companion
+        if (!usageAccess()) setup += Setup(
+            "Let me see which apps you open", "So I can line up the next one. Stays on the phone.", true,
+        ) { start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName"))).onFailure { start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } }
 
         val waiting = BooNotifications.instance?.updates().orEmpty().filter { it.postTime > cleared }
         val bySection = waiting.groupBy { sectionOf(it.packageName) }
@@ -161,9 +174,15 @@ class GlanceActivity : ComponentActivity() {
             tasks = taskLines.map { (raw, text, due) -> TaskLine(raw, text, due?.let(::time)) },
             tasksFirst = soon,
             setup = setup,
-            addKite = if (KITE !in readers && hasWidget(KITE)) ({ addWidget(KITE) }) else null,
+            addKite = if (!eyes && KITE !in readers && hasWidget(KITE)) ({ addWidget(KITE) }) else null,
             kiteIcon = icon(KITE),
-            kiteWaiting = KITE in readers,
+            kiteHint = when {
+                eyes -> "Open Kite's holdings once and I'll grab today's P&L off the screen."
+                KITE in readers -> "Kite's widget hasn't shown a number yet. Open Kite once so it logs in."
+                else -> null
+            },
+            next = next,
+            seen = if (eyes) ({ start(Intent(this, ReadingActivity::class.java)) }) else null,
         )
     }
 
@@ -194,13 +213,29 @@ class GlanceActivity : ComponentActivity() {
 
     /** Today's P&L read off Kite's pinned widget; "updated" is when the figure last changed. */
     private fun kite(): Kite? {
-        val pnl = readers[KITE]?.let { Glance.todayPnl(texts(it)) }
-        if (pnl != null && pnl.text != prefs.getString("kiteText", null)) {
-            prefs.edit().putString("kiteText", pnl.text).putBoolean("kiteUp", pnl.up).putLong("kiteAt", System.currentTimeMillis()).apply()
-        }
+        readers[KITE]?.let { Glance.todayPnl(texts(it)) }?.let { Seen.kite(this, it) }
         val text = prefs.getString("kiteText", null) ?: return null
-        if (KITE !in readers) return null
         return Kite(text, prefs.getBoolean("kiteUp", true), time(prefs.getLong("kiteAt", 0)))
+    }
+
+    // ---- apps he's about to open (Usage access) ----
+
+    private fun usageAccess() = getSystemService(AppOpsManager::class.java)
+        .unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, applicationInfo.uid, packageName) == AppOpsManager.MODE_ALLOWED
+
+    private fun nextApps(): List<NextApp> {
+        if (!usageAccess()) return emptyList()
+        val now = System.currentTimeMillis()
+        val events = getSystemService(UsageStatsManager::class.java).queryEvents(now - 14 * 86_400_000L, now)
+        val opens = ArrayList<Pair<String, Instant>>()
+        val e = UsageEvents.Event()
+        while (events.getNextEvent(e)) if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) opens += e.packageName to Instant.ofEpochMilli(e.timeStamp)
+        val home = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }
+        val skip = home.toSet() + packageName + "com.android.systemui" + "com.android.settings"
+        return Predict.apps(opens, ZonedDateTime.now(), skip).mapNotNull { pkg ->
+            val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return@mapNotNull null
+            NextApp(label(pkg), icon(pkg)) { start(launch); finish() }
+        }
     }
 
     // ---- actions ----
@@ -290,7 +325,7 @@ class GlanceActivity : ComponentActivity() {
 
     private companion object {
         const val CONFIGURE = 41
-        const val KITE = "com.zerodha.kite3"
+        const val KITE = Seen.KITE
     }
 }
 

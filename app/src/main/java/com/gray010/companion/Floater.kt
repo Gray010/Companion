@@ -22,7 +22,8 @@ import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 
 /**
- * Boo on the screen edge (mockup C): a 60dp half-pill with his face and a count badge.
+ * Boo on the screen edge (mockup D-floater): with nothing new he rests at 40%, half tucked into the edge, no badge;
+ * when something arrives he slides out full with the count badge. A 60dp half-pill with his face.
  * Drag it up/down or across; it snaps to the nearest edge and remembers where it sat.
  * A plain View drawn once per change: no animation loop, nothing runs while it sits still.
  */
@@ -36,13 +37,17 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
     private val body = 60 * dp
     private val pad = 12 * dp // room for the shadow; the window is the pill plus this margin
     private val overhang = 6 * dp // the comp tucks 6px past the screen edge, hiding the edge-side border
+    private val tuck = 34 * dp // at rest, 34 of the 60dp hide past the edge (D-floater-rest)
+    private val tucked get() = count == 0
     private var onLeft = prefs.getBoolean("floaterLeft", false)
 
-    var count = 0
+    var count = -1 // set to 0 in init, so the first real value counts as a change
         set(v) {
+            val was = tucked
             field = v
             contentDescription = if (v == 0) "${name()}. Tap to catch up." else "${name()}, $v new. Tap to catch up."
             invalidate()
+            if (was != tucked && isAttachedToWindow && !dragging) slide()
         }
 
     private val params = WindowManager.LayoutParams(
@@ -80,6 +85,7 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
         if (isAttachedToWindow) return
         params.y = prefs.getInt("floaterY", (screen().second * 0.2f).toInt())
         params.x = restX()
+        alpha = if (tucked) REST_ALPHA else 1f
         wm.addView(this, params)
     }
 
@@ -92,7 +98,10 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
         return Triple(m.bounds.width(), m.bounds.height(), bars.top to bars.bottom)
     }
 
-    private fun restX(): Int = if (onLeft) (-overhang - pad).toInt() else (screen().first - body + overhang - pad).toInt()
+    private fun restX(): Int {
+        val hide = if (tucked) tuck else overhang
+        return if (onLeft) (-hide - pad).toInt() else (screen().first - body + hide - pad).toInt()
+    }
 
     override fun onDraw(c: Canvas) {
         val l = pad
@@ -145,6 +154,8 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 snap?.cancel()
+                animate().cancel()
+                alpha = 1f // full while he's holding him
                 downX = e.rawX; downY = e.rawY; startX = params.x; startY = params.y; dragging = false
             }
             MotionEvent.ACTION_MOVE -> {
@@ -157,8 +168,8 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
                     wm.updateViewLayout(this, params)
                 }
             }
-            MotionEvent.ACTION_UP -> if (dragging) settle() else performClick()
-            MotionEvent.ACTION_CANCEL -> if (dragging) settle()
+            MotionEvent.ACTION_UP -> if (dragging) settle() else { slide(); performClick() }
+            MotionEvent.ACTION_CANCEL -> if (dragging) settle() else slide()
         }
         return true
     }
@@ -180,6 +191,13 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
         val left = centre < screen().first / 2
         if (left != onLeft) { onLeft = left; invalidate() }
         prefs.edit().putBoolean("floaterLeft", onLeft).putInt("floaterY", params.y).apply()
+        slide()
+    }
+
+    /** Glide to the resting spot for the current state (tucked + faded, or out + full). */
+    private fun slide() {
+        snap?.cancel()
+        animate().alpha(if (tucked) REST_ALPHA else 1f).setDuration(220).start()
         snap = ValueAnimator.ofInt(params.x, restX()).apply {
             duration = 220
             interpolator = DecelerateInterpolator(2f)
@@ -191,9 +209,11 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
     /** Re-dock after the screen size changes (rotation, folding). */
     fun redock() {
         if (!isAttachedToWindow) return
-        params.x = restX(); params.y = clampY(params.y)
+        params.x = restX(); params.y = clampY(params.y); alpha = if (tucked) REST_ALPHA else 1f
         wm.updateViewLayout(this, params)
     }
 
     private fun name() = prefs.getString("name", "Boo") ?: "Boo"
+
+    private companion object { const val REST_ALPHA = 0.4f }
 }
