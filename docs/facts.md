@@ -25,6 +25,12 @@ Model and Colab facts live in CLAUDE.md section "Decisions added after handoff #
 |---|---|---|
 | Repo files over 100 MiB are blocked (Git LFS for bigger); release assets up to 2 GiB each, no total cap | [GitHub docs](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github) | 2026-11-28 |
 
+## Obsidian
+| Fact | Source | Checked |
+|---|---|---|
+| An Obsidian vault is just a folder of Markdown; Claude Code can use one directly or via MCP servers, but those need the vault on a machine Claude can reach | [DEV guide](https://dev.to/starmorph/obsidian-claude-code-the-complete-integration-guide-8c7), [obsidian-mcp-server](https://pypi.org/project/obsidian-mcp-server) | 2026-11-28 |
+| Obsidian Git plugin is "highly unstable" on mobile (isomorphic-git); GitSync (Android/iOS) or GitHub-API plugins are the alternatives | [obsidian-git](https://github.com/vinzent03/obsidian-git), [Obsidian forum](https://forum.obsidian.md/t/guide-using-git-to-sync-your-obsidian-vault-on-android-devices/41887/7) | 2026-11-28 |
+
 ## Skills (third-party, for screen reading)
 | Fact | Source | Checked |
 |---|---|---|
