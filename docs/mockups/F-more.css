@@ -1,0 +1,12 @@
+.boo{position:absolute;z-index:4;width:64px;height:64px;border-radius:32px;object-fit:cover;object-position:52% 32%;background:#151B24;border:1px solid #2C3644;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.box{position:absolute;z-index:4;background:#151B24;border:1px solid #2C3644;border-radius:16px;padding:10px 12px;box-shadow:0 8px 22px rgba(0,0,0,.35);font:400 14px/1.4 Inter;color:#E8EDF4}
+.pill{position:absolute;z-index:4;display:flex;align-items:center;gap:8px;background:#151B24;border:1px solid #2C3644;border-radius:20px;padding:6px 12px 6px 6px;box-shadow:0 6px 16px rgba(0,0,0,.3);font:600 13px Inter;white-space:nowrap}
+.pill .ico{width:24px;height:24px;border-radius:12px;font-size:11px}
+.pill i{font-style:normal;color:#5AB4F0}
+.chips{display:flex;gap:6px;margin-top:8px}.chips div{height:32px;padding:0 12px;border-radius:16px;background:#1C2430;border:1px solid #2C3644;display:flex;align-items:center;font:600 13px Inter}
+.chips .p{background:#5AB4F0;color:#04121c;border:none}
+.paw{position:absolute;z-index:3;width:8px;height:8px;border-radius:4px;background:#5AB4F0;opacity:.35}
+.dot{position:absolute;z-index:4;border-radius:50%;background:#151B24;border:1px solid #2C3644}
+.tag{position:absolute;z-index:9;font:600 12px Inter;color:#04121c;background:#5AB4F0;border-radius:8px;padding:4px 8px;left:16px}
+.night .app{filter:blur(1.5px) brightness(.35)}
+.zz{position:absolute;z-index:5;font:700 18px Inter;color:#5AB4F0}
