@@ -5,14 +5,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.BitmapShader
 import android.graphics.Canvas
-import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
-import android.graphics.Shader
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -23,7 +19,7 @@ import android.view.animation.DecelerateInterpolator
 
 /**
  * Boo on the screen edge (mockup D-floater): with nothing new he rests at 40%, half tucked into the edge, no badge;
- * when something arrives he slides out full with the count badge. A 60dp half-pill with his face.
+ * when something arrives he slides out full with the count badge. Just Boo himself, 60dp, no frame or ring.
  * Drag it up/down or across; it snaps to the nearest edge and remembers where it sat.
  * A plain View drawn once per change: no animation loop, nothing runs while it sits still.
  */
@@ -36,7 +32,6 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
 
     private val body = 60 * dp
     private val pad = 12 * dp // room for the shadow; the window is the pill plus this margin
-    private val overhang = 6 * dp // the comp tucks 6px past the screen edge, hiding the edge-side border
     private val tuck = 34 * dp // at rest, 34 of the 60dp hide past the edge (D-floater-rest)
     private val tucked get() = count == 0
     private var onLeft = prefs.getBoolean("floaterLeft", false)
@@ -57,10 +52,7 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
         PixelFormat.TRANSLUCENT,
     ).apply { gravity = Gravity.TOP or Gravity.START }
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF151B24.toInt(); setShadowLayer(9 * dp, 0f, 3 * dp, 0x66000000) }
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp; color = 0xFF2C3644.toInt() }
-    private val faceBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0D1117.toInt() }
-    private val face = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val face = Paint(Paint.FILTER_BITMAP_FLAG)
     private val badge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5AB4F0.toInt() }
     private val badgeText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF04121C.toInt()
@@ -70,15 +62,11 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
         fontVariationSettings = "'wght' 700" // Inter ships as one variable font
         fontFeatureSettings = "tnum"
     }
-    private val faceSize = 46 * dp
     private val art: Bitmap = BitmapFactory.decodeResource(resources, R.drawable.boo_peek)
-    private val shape = Path()
 
     init {
-        setLayerType(LAYER_TYPE_SOFTWARE, null) // the shadow layer on a path needs it; the view is tiny and redraws rarely
         isClickable = true
         count = 0
-        face.shader = BitmapShader(art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     }
 
     fun show() {
@@ -99,7 +87,7 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
     }
 
     private fun restX(): Int {
-        val hide = if (tucked) tuck else overhang
+        val hide = if (tucked) tuck else 0f
         return if (onLeft) (-hide - pad).toInt() else (screen().first - body + hide - pad).toInt()
     }
 
@@ -107,25 +95,7 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
         val l = pad
         val t = pad
         val r = RectF(l, t, l + body, t + body)
-        val round = body / 2
-        // Rounded on the side facing the screen, square on the side that tucks under the edge.
-        val radii = if (onLeft) floatArrayOf(0f, 0f, round, round, round, round, 0f, 0f) else floatArrayOf(round, round, 0f, 0f, 0f, 0f, round, round)
-        shape.reset()
-        shape.addRoundRect(r, radii, Path.Direction.CW)
-        c.drawPath(shape, fill)
-        c.drawPath(shape, edge)
-
-        // Face: object-fit cover into a 46dp circle, focal point 52% / 32% like the comp.
-        val cx = r.centerX() + if (onLeft) overhang / 2 else -overhang / 2
-        val cy = r.centerY()
-        val s = faceSize / minOf(art.width, art.height)
-        val m = Matrix().apply {
-            setScale(s, s)
-            postTranslate(cx - faceSize / 2 + (faceSize - art.width * s) * 0.52f, cy - faceSize / 2 + (faceSize - art.height * s) * 0.32f)
-        }
-        face.shader.setLocalMatrix(m)
-        c.drawCircle(cx, cy, faceSize / 2, faceBg)
-        c.drawCircle(cx, cy, faceSize / 2, face)
+        c.drawBitmap(art, null, r, face)
 
         if (count > 0) {
             val label = if (count > 99) "99+" else count.toString()

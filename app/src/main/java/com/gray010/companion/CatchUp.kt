@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -39,13 +38,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -84,7 +81,6 @@ internal val CardBg = Color(0xFF181E27)
 private val TileBg = Color(0xFF1C2430)
 private val TileEdge = Color(0xFF2C3644)
 private val Check = Color(0xFF5B6778)
-private val FaceBg = Color(0xFF0D1117)
 val SheetShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
 
 @OptIn(ExperimentalTextApi::class) // variable-font weights; stable on API 26+, which we exceed
@@ -181,14 +177,10 @@ private fun Header(state: CatchUpState, booName: String, clear: () -> Unit) {
     }
 }
 
-/** Boo's face cropped like the comp: object-fit cover, focal point 52% / 32%. */
+/** Boo himself, whole: no crop, no frame. */
 @Composable
 private fun Face(size: androidx.compose.ui.unit.Dp) {
-    Image(
-        painterResource(R.drawable.boo_peek), contentDescription = null, contentScale = ContentScale.Crop,
-        alignment = BiasAlignment(0.04f, -0.36f),
-        modifier = Modifier.size(size).clip(CircleShape).background(FaceBg),
-    )
+    Image(painterResource(R.drawable.boo_peek), contentDescription = null, modifier = Modifier.size(size))
 }
 
 @Composable
