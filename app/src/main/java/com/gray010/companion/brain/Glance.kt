@@ -32,21 +32,25 @@ object Glance {
     private val amount = Regex("""^([+\-−])?\s?(₹|rs\.?|inr)?\s?([+\-−])?\s?\d[\d,]*(\.\d+)?$""", RegexOption.IGNORE_CASE)
 
     /**
-     * Today's P&L from a widget's visible texts (in reading order). Prefers the figure right after a
-     * "today"/"day's" label; else the first signed figure. Null if nothing looks like money.
+     * Today's P&L from a widget's or Kite's screen texts (in reading order). Prefers the figure right after a
+     * "today"/"day's" label (or on the same line); else, unless [labelOnly], the first signed figure.
+     * A trailing "(+0.52%)" is dropped. Null if nothing looks like money.
      */
-    fun todayPnl(texts: List<String>): Money? {
-        val clean = texts.map { it.trim().replace(' ', ' ') }.filter { it.isNotEmpty() }
-        fun money(s: String): Money? {
+    fun todayPnl(texts: List<String>, labelOnly: Boolean = false): Money? {
+        val clean = texts.map { it.trim().replace('\u00a0', ' ') }.filter { it.isNotEmpty() }
+        fun money(raw: String): Money? {
+            val s = raw.replace(Regex("""\s*\(.*\)$"""), "").trim()
             if (!amount.matches(s)) return null
             val neg = s.contains('-') || s.contains('−')
             return Money(s.replace('−', '-'), up = !neg)
         }
+        val today = Regex("""today'?s?(?: p&l)?|day'?s(?: p&l)?""", RegexOption.IGNORE_CASE)
         clean.forEachIndexed { i, s ->
-            if (Regex("""today|day'?s""", RegexOption.IGNORE_CASE).containsMatchIn(s)) {
-                clean.drop(i + 1).take(3).firstNotNullOfOrNull(::money)?.let { return it }
-            }
+            val hit = today.find(s) ?: return@forEachIndexed
+            money(s.substring(hit.range.last + 1).trim(' ', ':'))?.let { return it }
+            clean.drop(i + 1).take(3).firstNotNullOfOrNull(::money)?.let { return it }
         }
+        if (labelOnly) return null
         return clean.firstNotNullOfOrNull { s -> money(s)?.takeIf { s.startsWith("+") || s.startsWith("-") || s.startsWith("−") } }
     }
 

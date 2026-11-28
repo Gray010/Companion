@@ -19,6 +19,10 @@
     <!-- Boo's floater on the screen edge ("Appear on top"); also lets a tap on it open the catch-up from any app. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- "Usage access": which apps he opened and when (last ~2 weeks), to guess what he opens next. Read on the phone only. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
     <!-- open_app needs to see launcher apps (Android 11+ package visibility). -->
     <queries>
         <intent>
@@ -59,6 +63,25 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+        </service>
+
+        <!-- "What Boo read": the last screen he read per app, the per-app switches, and wipe. -->
+        <activity
+            android:name=".ReadingActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="" />
+
+        <!-- Screen reading. Only the system can bind it (it alone holds BIND_ACCESSIBILITY_SERVICE). -->
+        <service
+            android:name=".BooEyes"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/boo_eyes" />
         </service>
     </application>
 </manifest>

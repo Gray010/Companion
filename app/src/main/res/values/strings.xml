@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Companion</string>
+    <string name="eyes_summary">Lets Boo read what\'s on screen so he knows what you\'re up to.</string>
+    <string name="eyes_description">Boo reads the text on your screen in the apps you allow (banking and payment apps start off, password fields are never read). He keeps only the last screen from each app, on this phone. Nothing leaves the phone: the app has no internet permission. See or wipe it under Catch-up › What Boo read.</string>
 </resources>

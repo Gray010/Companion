@@ -49,5 +49,8 @@ class GlanceTest {
         assertEquals(Money("+3,100", true), Glance.todayPnl(listOf("Portfolio", "+3,100", "₹50,000"))) // no "today" label: first signed figure
         assertNull(Glance.todayPnl(listOf("Login to Kite", "Tap to refresh")))
         assertNull(Glance.todayPnl(listOf("Invested", "₹2,10,000"))) // unsigned totals aren't P&L
+        assertEquals(Money("+1,240.50", true), Glance.todayPnl(listOf("Day's P&L", "+1,240.50 (+0.52%)"))) // Kite adds the percent
+        assertEquals(Money("-820", false), Glance.todayPnl(listOf("Today's P&L -820")))                  // label and figure on one line
+        assertNull(Glance.todayPnl(listOf("NIFTY 50", "+120.30"), labelOnly = true))                      // a watchlist change isn't his P&L
     }
 }
