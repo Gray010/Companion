@@ -62,7 +62,7 @@ Checked facts with sources are in `docs/facts.md` (and Android APIs in `docs/api
 |---|---|
 | Native Kotlin + Jetpack Compose Android app | Best fit for overlay, assistant role, widgets |
 | No INTERNET permission; nothing leaves the phone | User's call |
-| Live info via other apps' widgets + passive reading (notifications, "last seen" screen reads via accessibility, limited to chosen apps) | User chose "widgets + passive" |
+| Live info via other apps' widgets + passive reading (notifications, "last seen" screen reads via accessibility, every app except those he switches off) | User chose "widgets + passive"; 2026-11-28: "All I will exclude what I dont want" |
 | Replaces Bixby: registered as default digital assistant; side-key double-press opens it | User's refinement |
 | Surfaces: pet widget on Samsung's home screen, full pet screen hosting other apps' widgets, floating bubble in other apps | Claude's guess, user didn't object; part of the restate awaiting a yes |
 | Own original UI and character, not One UI style | User's call |
@@ -70,7 +70,7 @@ Checked facts with sources are in `docs/facts.md` (and Android APIs in `docs/api
 | Brain: our own fine-tuned on-device model (now one Gemma 4 E2B for actions + chat, see "One brain" below) plus rules first for simple commands | User asked to train our own tiny model |
 | Model training on Google Colab; APK built by GitHub Actions; testing on his phone | Laptop can't build |
 | Target Android 14 (One UI 6.1) | He won't update |
-| Battery: event-driven, model loaded on demand and unloaded, learning while charging, animate only when visible, screen reading only for chosen apps | User's efficiency rule |
+| Battery: event-driven, model loaded on demand and unloaded, learning while charging, animate only when visible, screen reading event-driven (one read after the screen settles, switched-off apps ignored) | User's efficiency rule |
 | Free, open source on GitHub; no selling now | User's call |
 | Work moves to a Claude desktop-app project session on the repo, with CLAUDE.md carrying context | User asked to build from a projects session, not chat |
 
@@ -89,6 +89,10 @@ Checked facts with sources are in `docs/facts.md` (and Android APIs in `docs/api
 - ❌ Gemma 3 1B / FunctionGemma 270M as the brain → Gemma 4 E2B; ❌ Gemini Nano (AICore only, not trainable)
 - ❌ Task board updates (user: "Ignore the task board")
 - ❌ Expo/React Native and Appwrite (don't fit native Kotlin / no-internet)
+- Screen reading for chosen apps only → all apps, he excludes what he doesn't want (2026-11-28)
+- ❌ Debug dump screen for Kite's widget (2026-11-28: "No"); the "What Boo read" page is the user-facing view instead
+- ❌ Storing build downloads on GitHub (Android SDK licence bans redistribution; libraries as a Release zip declined, option B)
+- ❌ Obsidian for memory (repo Markdown already does it; 2026-11-28)
 
 ## 8. Data & facts (exact)
 - **Phone:** Samsung S23 Ultra, 12 GB RAM, Snapdragon 8 Gen 2, One UI 6.1 / Android 14; will not update.
@@ -124,3 +128,9 @@ Checked facts with sources are in `docs/facts.md` (and Android APIs in `docs/api
 | Catch-up rows: sender name + a 1-2 word summary of the notification instead of its full text; summaries come from the model (training round 2), no keyword-rules stopgap; rows unchanged until then | User (2026-11-28): "B. Add training plan and yes sender name stays" |
 | Saved for later (approved mockups E + F, not built yet): floater message box (Boo talking, new notif = sender + 1-2 word tag, reminder with quick buttons; docs/mockups/E-say.png); roaming as a main behaviour, not an extra (walks the edges, paw trail), carries things in (parcel delivered), fan-out pills for several updates, quick-reply chips, thought bubble from a corner (doomscroll), night curl-up dimmed (F-more.png) | User (2026-11-28): "i like all of them"; roaming "more than sometimes thing on top" |
 | Energy modes: outside and/or Power saving on = max saving (Boo mostly parked, few or no walks); home and not on Power saving = roams and animates far more often. "Home" = connected to the home Wi-Fi he picks once (SSID read needs location permission + Location on; reading it while Boo runs in the background likely needs "Allow all the time" (ACCESS_BACKGROUND_LOCATION); Android 12+ reads it via NetworkCallback with FLAG_INCLUDE_LOCATION_INFO; no GPS use; check One UI 6.1 on his phone) | User (2026-11-28): "when I am outside and/or has power saving on, it goes to Max power saving mode ... when I am home ... it can move way more frequently"; home detection: "A, home wifi" |
+| Screen reading (step 7b part) built before Colab training: `BooEyes` accessibility service reads on-screen text once the screen settles (1.5 s after the last change), every app except ones he switches off; banking/UPI/payment apps start off; password fields never read; skips shade, keyboards, launcher; last screen per app kept in private storage only. Kite's screen also fills the Kite P&L card (label "Today's/Day's P&L" only) | User (2026-11-28): "Yes, build screen reading first"; "All I will exclude what I dont want"; "Banking Off by default" |
+| "What Boo read" page (`ReadingActivity`, linked from the catch-up as "What I read"): per-app switches, last read text per app, Wipe. How he checks the rules: no network permission in App info, Mobile data 0 bytes, Battery usage per app, Accessibility toggle, public code | User (2026-11-28): "In, build it" |
+| Usage access used too (Android's built-in two-week app history): catch-up "Up next" row shows the apps he's likely to open now (`Predict.apps`) | User (2026-11-28): "why not use Whatever is already built in" |
+| Bug fixes merged 2026-11-28: floater rest/fade (mockup D-floater: 40%, half tucked, no badge; slides out full with badge on new stuff); Kite P&L reader accepts "+1,240 (+0.5%)" and same-line labels; "reminder"/"rem" = "remind", "reminder 10" = plain reminder at 10:00 (bare number = clock time, like "remind lab 5") | User (2026-11-28): "Also Build all the bug fixes we talked about" |
+| Model can't replace plumbing: the brain decides what to do, the app's code still has to see and act. Training happens on Colab; the model file is copied to the phone separately from the APK and can be swapped any time. On-phone: only light learning (gatekeeper/preferences while charging); model retrain stays on Colab (on-device LLM training is research-only, see docs/facts.md) | Explained 2026-11-28 after he asked "can we have model which can handle things" |
+| Cloud env "companion" setup script (approved 2026-11-28): installs Android SDK to /opt/android-sdk, writes local.properties, warms the Gradle cache; libraries download normally (option B). `docs/facts.md` = every checked fact with source + date, read before searching | User: "Add it"; "B"; "add to the setup all things you need to actively research again and again" |
