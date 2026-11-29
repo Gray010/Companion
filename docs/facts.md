@@ -13,6 +13,12 @@ Model and Colab facts live in CLAUDE.md section "Decisions added after handoff #
 | Kite package: `com.zerodha.kite3` | in code since step 6 | 2026-11-27 |
 | Kite 3 mobile was rewritten in Flutter (2019 talk; Zerodha blog "From Native to React Native to Flutter"); Android stack not stated outright. Flutter apps often expose text as contentDescription, not text | [zerodha.tech](https://zerodha.tech/blog/from-native-to-react-native-to-flutter/), [HasGeek 2019](https://hasgeek.com/fragments/2019/sub/flutter-zero-to-production-in-3-months-building-in-3X974ygTFFf4TDR1wyJJHT) | 2026-11-29 |
 
+## Gemma 4 E2B
+| Fact | Source | Checked |
+|---|---|---|
+| Inputs: text, images (OCR incl. handwriting, screen/UI understanding, charts, documents, object detection, pointing), audio (speech recognition + speech translation; E2B/E4B/12B only). Video = frame sequences | [HF model card](https://huggingface.co/google/gemma-4-E2B-it) | 2026-11-29 |
+| 128K context (E2B); 35+ languages out of the box, pre-trained on 140+; native function calling | [HF model card](https://huggingface.co/google/gemma-4-E2B-it) | 2026-11-29 |
+
 ## Android
 | Fact | Source | Checked |
 |---|---|---|
