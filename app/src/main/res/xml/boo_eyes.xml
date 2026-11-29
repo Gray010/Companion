@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Window changes only (no clicks, focus or scroll events); the system batches them at most once a second. -->
+<!-- Screen and content changes plus scrolls (no clicks, focus or typing events); the system batches them at most
+     once a second. flagRetrieveInteractiveWindows lets Boo read an app's popups, dialogs and sheets too. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled|typeWindowsChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows"
     android:notificationTimeout="1000"
     android:canRetrieveWindowContent="true"
     android:isAccessibilityTool="false"

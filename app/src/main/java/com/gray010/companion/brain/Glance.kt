@@ -47,7 +47,7 @@ object Glance {
         val today = Regex("""today'?s?(?: p&l)?|day'?s(?: p&l)?""", RegexOption.IGNORE_CASE)
         clean.forEachIndexed { i, s ->
             val hit = today.find(s) ?: return@forEachIndexed
-            money(s.substring(hit.range.last + 1).trim(' ', ':'))?.let { return it }
+            money(s.substring(hit.range.last + 1).trim(' ', ':', '·').substringBefore(" · "))?.let { return it }
             clean.drop(i + 1).take(3).firstNotNullOfOrNull(::money)?.let { return it }
         }
         if (labelOnly) return null
