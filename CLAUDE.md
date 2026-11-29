@@ -67,7 +67,7 @@ Checked facts with sources are in `docs/facts.md` (and Android APIs in `docs/api
 | Surfaces: pet widget on Samsung's home screen, full pet screen hosting other apps' widgets, floating bubble in other apps | Claude's guess, user didn't object; part of the restate awaiting a yes |
 | Own original UI and character, not One UI style | User's call |
 | Pet has personality and reacts to his day, then grows; no needs, guilt or dying | User said yes |
-| Brain: our own small fine-tuned on-device model (about 270M action model; maybe a 1-2B chat model later) plus rules first for simple commands | User asked to train our own tiny model |
+| Brain: our own fine-tuned on-device model (now one Gemma 4 E2B for actions + chat, see "One brain" below) plus rules first for simple commands | User asked to train our own tiny model |
 | Model training on Google Colab; APK built by GitHub Actions; testing on his phone | Laptop can't build |
 | Target Android 14 (One UI 6.1) | He won't update |
 | Battery: event-driven, model loaded on demand and unloaded, learning while charging, animate only when visible, screen reading only for chosen apps | User's efficiency rule |
@@ -93,9 +93,9 @@ Checked facts with sources are in `docs/facts.md` (and Android APIs in `docs/api
 ## 8. Data & facts (exact)
 - **Phone:** Samsung S23 Ultra, 12 GB RAM, Snapdragon 8 Gen 2, One UI 6.1 / Android 14; will not update.
 - **Samsung issues:** battery killing (guide user to "Never sleeping apps"); Auto Blocker / security scan may block sideloaded APKs; Android 14 "Allow restricted settings" needed before enabling accessibility for a sideloaded app.
-- **GitHub:** account Gray010; only existing repo is Gray010/OSTRemote (fork, 2021). New repo not created yet; Claude's access may only cover existing repos.
+- **GitHub:** account Gray010; project repo `Gray010/Companion` (also Gray010/OSTRemote, fork, 2021).
 - **Reference apps (from web search, not hands-on):** Alex Offline Assistant (GitHub 5ur4jd-dev/Alex; offline, rule-based, no internet permission; blocks password/banking/payment automation), PokeClaw (on-device Gemma phone agent; simple commands run with zero LLM calls; Samsung flagged its APK as malware, false positive), Pocket-Assistant, Mias, Meow Assistant, Aide, Lafina AI, LCDPet (F-Droid, no internet permission), PetPause (floating pet overlay). No app found combining pet + no network + phone-wide control on Android.
-- **Model building block:** Google's 270M-parameter on-device function-calling model for Android "Mobile Actions", with open fine-tuning recipes.
+- **Model building block:** Google's `google/mobile-actions` dataset (CC-BY-4.0) and fine-tuning recipes; the 270M FunctionGemma model itself is dropped (see section 7).
 - **Android skills found (none installed):** ECC (affaan-m/everything-claude-code): android-clean-architecture, kotlin-patterns; rcosteira79/android-skills (most complete set); plugins KotlinSense, kotlin-lsp (code intelligence), Oh My Android (needs a Mac). Advice given: read a third-party SKILL.md before installing.
 
 ### Decisions added after handoff #1 (2026-11-26)
