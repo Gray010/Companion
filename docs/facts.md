@@ -11,6 +11,7 @@ Model and Colab facts live in CLAUDE.md section "Decisions added after handoff #
 | Android widget shows total P&L, today's P&L, invested, current value, holdings only (no positions P&L) | [Zerodha support](https://support.zerodha.com/category/trading-and-markets/kite-web-and-mobile/kite-mw/articles/how-do-i-add-kite-widgets-on-my-phone), [TradingQnA](https://tradingqna.com/t/zerodha-p-l-widget-update-request/181380) | 2026-11-28 |
 | Widget refreshes about hourly and needs an active Kite login (user reports, not official) | [TradingQnA](https://tradingqna.com/t/zerodha-p-l-widget-update-request/181380) | 2026-11-28 |
 | Kite package: `com.zerodha.kite3` | in code since step 6 | 2026-11-27 |
+| Kite 3 mobile was rewritten in Flutter (2019 talk; Zerodha blog "From Native to React Native to Flutter"); Android stack not stated outright. Flutter apps often expose text as contentDescription, not text | [zerodha.tech](https://zerodha.tech/blog/from-native-to-react-native-to-flutter/), [HasGeek 2019](https://hasgeek.com/fragments/2019/sub/flutter-zero-to-production-in-3-months-building-in-3X974ygTFFf4TDR1wyJJHT) | 2026-11-29 |
 
 ## Android
 | Fact | Source | Checked |
