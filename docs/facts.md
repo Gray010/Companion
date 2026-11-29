@@ -16,6 +16,8 @@ Model and Colab facts live in CLAUDE.md section "Decisions added after handoff #
 ## Gemma 4 E2B
 | Fact | Source | Checked |
 |---|---|---|
+| Unsloth has free Colab notebooks for Gemma 4 E2B fine-tuning; its guide covers GGUF export, not `.litertlm`. One user report: a fine-tuned Gemma 4 loaded in LiteRT-LM but broke on the first message because the on-device Jinja parser can't handle its chat template (patch template before export; unconfirmed by Google). No ready Colab found that goes Gemma 4 → `.litertlm` end to end | [Unsloth Gemma 4 guide](https://unsloth.ai/docs/models/gemma-4/train), [DEV post](https://dev.to/jdshah/my-fine-tuned-gemma-4-loaded-fine-then-broke-on-the-first-message-1nef), [Google convert tutorial (270M)](https://developers.google.com/edge/litert-lm/tutorials/convert-and-run) | 2026-11-29 |
+| Skills check for step 7: no new skills beyond the installed ones; the online "gemma trainer" skill is Google's gemma-skills, already in the repo as `ml-gemma-trainer` | [skillsdirectory](https://www.skillsdirectory.com/skills/skillmds-gemma-trainer), SearchSkills (no account matches) | 2026-11-29 |
 | Inputs: text, images (OCR incl. handwriting, screen/UI understanding, charts, documents, object detection, pointing), audio (speech recognition + speech translation; E2B/E4B/12B only). Video = frame sequences | [HF model card](https://huggingface.co/google/gemma-4-E2B-it) | 2026-11-29 |
 | 128K context (E2B); 35+ languages out of the box, pre-trained on 140+; native function calling | [HF model card](https://huggingface.co/google/gemma-4-E2B-it) | 2026-11-29 |
 
