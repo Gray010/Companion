@@ -19,6 +19,12 @@ Model and Colab facts live in CLAUDE.md section "Decisions added after handoff #
 | Inputs: text, images (OCR incl. handwriting, screen/UI understanding, charts, documents, object detection, pointing), audio (speech recognition + speech translation; E2B/E4B/12B only). Video = frame sequences | [HF model card](https://huggingface.co/google/gemma-4-E2B-it) | 2026-11-29 |
 | 128K context (E2B); 35+ languages out of the box, pre-trained on 140+; native function calling | [HF model card](https://huggingface.co/google/gemma-4-E2B-it) | 2026-11-29 |
 
+## Gemma 4 (vision / audio)
+| Fact | Source | Checked |
+|---|---|---|
+| Gemma 4 family vision: object detection, document/PDF parsing, screen and UI understanding, charts, OCR (multilingual), handwriting, pointing; variable image sizes. Audio (E2B/E4B only): speech recognition + speech-to-translated-text. E2B-specific scores not found | Gemma 4 model card via [HF copy](https://huggingface.co/soniqo/Gemma-4-E2B-LiteRT-LM) | 2026-11-29 |
+| LiteRT-LM loads vision/audio encoders on demand; web build is text-only; not confirmed yet that the Kotlin API takes image/audio input for E2B (check LiteRT-LM docs before building) | [LiteRT-LM blog](https://developers.googleblog.com/blazing-fast-on-device-genai-with-litert-lm/), [model card copy](https://huggingface.co/huggingworld/gemma-4-E2B-it-litert-lm) | 2026-11-29 |
+
 ## Android
 | Fact | Source | Checked |
 |---|---|---|
