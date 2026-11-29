@@ -41,7 +41,7 @@ Rules that apply to every phase: no INTERNET permission (CI enforces it), batter
 - **Verify:** `./gradlew test` passes; report how many of the ~50 commands rules handle alone.
 - **Guard:** No model loaded for anything rules can handle.
 
-## Phase 6: Pet + catch-up (6a ✅ 2026-11-26; 6b floater + sheet (mockup C) ✅ merged 2026-11-27, phone test ongoing; mockups D (open from Boo, resting floater, empty B) ✅ done, build later; mockups E (floater message box) + F (roaming, parcel carry, fan-out, quick replies, thought bubble, night) ✅ approved 2026-11-28, build later; energy modes (home Wi-Fi vs outside/Power saving) decided; 6c widget skipped; 6d side key + assistant later)
+## Phase 6: Pet + catch-up (6a ✅ 2026-11-26; 6b floater + sheet (mockup C) ✅ merged 2026-11-27, phone test ongoing; mockups D (open from Boo, resting floater, empty B) ✅ done; resting floater ✅ built 2026-11-28, open-from-Boo + empty B build later; "Up next" apps (Usage access) ✅ built 2026-11-28; mockups E (floater message box) + F (roaming, parcel carry, fan-out, quick replies, thought bubble, night) ✅ approved 2026-11-28, build later; energy modes (home Wi-Fi vs outside/Power saving) decided; 6c widget skipped; 6d side key + assistant later)
 **How this serves the primary goal:** This is the thing he looks at: the pet and the catch-up screen.
 
 - **What:** Ask first: pet's name, look, character (not discussed yet). Then: pet screen (own UI, not One UI), home-screen pet widget, floating bubble, unlock glance (predicted apps from UsageStats, hosted widgets, notification-derived info, forgotten tasks). Personality that reacts to his day and grows; no needs, guilt or dying.
@@ -52,14 +52,17 @@ Rules that apply to every phase: no INTERNET permission (CI enforces it), batter
 **How this serves the primary goal:** The commands rules can't parse need a small brain that still runs fully on the phone.
 
 - **What:** Colab notebook (`training/`) to fine-tune Gemma 4 E2B (LoRA, free T4) in Gemma 4's own tool-call format (one model for actions + chat) on data built from `docs/actions.md` + `docs/test-commands.md`; export it for the on-device runtime found in Phase 1; load on demand, unload after.
-- **Then (7b, organic Boo):** the same model for one-line comments from on-screen text (accessibility, chosen apps); triggers = events + tap + moments; gatekeeper (silent / face / speak, tone by moment); reaction log + nightly retune while charging; screen off = silent except urgent buzzes (repeat calls, VIP messages, due reminders, events in 10 min). See CLAUDE.md decisions.
+- **Already built (2026-11-28, ahead of training so the model gets real screen text from day one):** screen reading (`BooEyes`): one read after the screen settles, every app except ones he switches off (banking/UPI/payment start off, passwords never read), last screen per app kept on the phone; Kite's screen fills the P&L card; "What Boo read" page (per-app switches, last text, Wipe). Phone test pending.
+- **Then (7b, organic Boo):** the same model for one-line comments from on-screen text (from `BooEyes`, apps he hasn't switched off); triggers = events + tap + moments; gatekeeper (silent / face / speak, tone by moment); reaction log + nightly retune while charging; screen off = silent except urgent buzzes (repeat calls, VIP messages, due reminders, events in 10 min). See CLAUDE.md decisions.
 - **Also round 2 (notification summaries):** the model learns to turn a notification into a 1-2 word tag (e.g. "OTP", "Order shipped", "Payment ₹500", "Meeting 3pm"). In the catch-up each row shows the sender + this tag instead of the full text. Until the model ships, rows stay as they are (no rules stopgap).
+- **Where it learns:** training and retraining only on Colab; the model file is copied to the phone separately from the APK and can be swapped without a rebuild. On the phone only the gatekeeper/preferences retune (while charging); on-device LLM training is research-only (docs/facts.md).
 - **Needs from him:** Hugging Face account (Gemma 4 is Apache 2.0, no terms gate); runs the notebook in his browser.
 - **Verify:** Accuracy on the held-out test commands; model loads, answers and unloads on the phone.
 
 ## Phase 8: Build + install
 **How this serves the primary goal:** He needs it on his phone, not on GitHub.
 
+- **Install checklist so far:** "Let me read your screen" (Accessibility › Installed apps › Companion; if blocked: App info › ⋮ › Allow restricted settings), "Let me see which apps you open" (Usage access), notification access, Appear on top.
 - **What:** A release signing key stored as a GitHub secret (so updates install over each other); a short install guide for the S23: allow the install, pause Auto Blocker, "Allow restricted settings" for accessibility, add to "Never sleeping apps", set as default digital assistant.
 - **Verify:** He installs from the Actions artifact and an update installs without uninstalling.
 
