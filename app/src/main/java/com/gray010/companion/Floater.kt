@@ -12,6 +12,7 @@ import android.graphics.RectF
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.VelocityTracker
 import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -21,10 +22,11 @@ import android.view.animation.DecelerateInterpolator
  * Boo on the screen edge (mockup D-floater): with nothing new he rests at 40%, half tucked into the edge, no badge;
  * when something arrives he slides out full with the count badge. Just Boo himself, 60dp, no frame or ring.
  * Drag it up/down or across; it snaps to the nearest edge and remembers where it sat.
+ * Fling him at the edge (or drag him half off it) and he tucks away to a sliver until he's tapped or pulled back out.
  * A plain View drawn once per change: no animation loop, nothing runs while it sits still.
  */
 @SuppressLint("ViewConstructor")
-class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
+class Floater(ctx: Context, private val onTap: (Anchor) -> Unit) : View(ctx) {
 
     private val dp = resources.displayMetrics.density
     private val wm = ctx.getSystemService(WindowManager::class.java)
@@ -33,16 +35,18 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
     private val body = 60 * dp
     private val pad = 12 * dp // room for the shadow; the window is the pill plus this margin
     private val tuck = 34 * dp // at rest, 34 of the 60dp hide past the edge (D-floater-rest)
-    private val tucked get() = count == 0
+    private val stashTuck = 46 * dp // tucked away by hand: a 14dp sliver stays out to grab
+    private var stashed = prefs.getBoolean("floaterStashed", false)
+    private val tucked get() = stashed || count == 0
     private var onLeft = prefs.getBoolean("floaterLeft", false)
 
     var count = -1 // set to 0 in init, so the first real value counts as a change
         set(v) {
             val was = tucked
             field = v
-            contentDescription = if (v == 0) "${name()}. Tap to catch up." else "${name()}, $v new. Tap to catch up."
+            contentDescription = if (v == 0) "${name()}. Tap to catch up. Fling to the edge to tuck away." else "${name()}, $v new. Tap to catch up."
             invalidate()
-            if (was != tucked && isAttachedToWindow && !dragging) slide()
+            if (isAttachedToWindow && !dragging && (was != tucked || stashed)) slide() // stashed: just brighten the sliver
         }
 
     private val params = WindowManager.LayoutParams(
@@ -73,7 +77,7 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
         if (isAttachedToWindow) return
         params.y = prefs.getInt("floaterY", (screen().second * 0.2f).toInt())
         params.x = restX()
-        alpha = if (tucked) REST_ALPHA else 1f
+        alpha = restAlpha()
         wm.addView(this, params)
     }
 
@@ -86,8 +90,17 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
         return Triple(m.bounds.width(), m.bounds.height(), bars.top to bars.bottom)
     }
 
+    /** Faded while resting; a stashed Boo with news brightens so the sliver is noticed. */
+    private fun restAlpha() = if (!tucked) 1f else if (stashed && count > 0) 0.9f else REST_ALPHA
+
+    /** Where the HUD grows from: his side facing the screen, at his resting spot. */
+    private fun anchor(): Anchor {
+        val x = restX() + pad.toInt()
+        return Anchor(if (onLeft) x + body.toInt() else x, params.y + (pad + body / 2).toInt(), onLeft)
+    }
+
     private fun restX(): Int {
-        val hide = if (tucked) tuck else 0f
+        val hide = if (stashed) stashTuck else if (tucked) tuck else 0f
         return if (onLeft) (-hide - pad).toInt() else (screen().first - body + hide - pad).toInt()
     }
 
@@ -118,9 +131,13 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
     private var startY = 0
     private var dragging = false
     private var snap: ValueAnimator? = null
+    private var velocity: VelocityTracker? = null
 
     @SuppressLint("ClickableViewAccessibility") // performClick() is called on tap below
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { velocity?.recycle(); velocity = VelocityTracker.obtain() }
+        // Screen coords: the window itself moves while he drags, so view-local ones would read as standing still.
+        MotionEvent.obtain(e).also { it.setLocation(e.rawX, e.rawY); velocity?.addMovement(it); it.recycle() }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 snap?.cancel()
@@ -138,16 +155,29 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
                     wm.updateViewLayout(this, params)
                 }
             }
-            MotionEvent.ACTION_UP -> if (dragging) settle() else { slide(); performClick() }
-            MotionEvent.ACTION_CANCEL -> if (dragging) settle() else slide()
+            MotionEvent.ACTION_UP -> {
+                velocity?.computeCurrentVelocity(1000)
+                val vx = velocity?.xVelocity ?: 0f
+                if (dragging) settle(vx)
+                else if (stashed) stash(false) // a tap on the sliver brings him back out; the next tap opens the HUD
+                else { slide(); performClick() }
+                velocity?.recycle(); velocity = null
+            }
+            MotionEvent.ACTION_CANCEL -> { if (dragging) settle(0f) else slide(); velocity?.recycle(); velocity = null }
         }
         return true
     }
 
     override fun performClick(): Boolean {
         super.performClick()
-        onTap()
+        if (stashed) stash(false) else onTap(anchor())
         return true
+    }
+
+    private fun stash(on: Boolean) {
+        stashed = on
+        prefs.edit().putBoolean("floaterStashed", on).apply()
+        slide()
     }
 
     private fun clampY(y: Int): Int {
@@ -155,19 +185,27 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
         return y.coerceIn(bars.first - pad.toInt(), h - bars.second - (body + pad).toInt())
     }
 
-    /** Snap to the nearer edge (animation follows the system animation scale, so "remove animations" makes it instant). */
-    private fun settle() {
+    /**
+     * Snap to the nearer edge (animation follows the system animation scale, so "remove animations" makes it instant).
+     * Flung toward that edge, or let go with his middle past it: tuck him away. Anywhere else: he's out again.
+     */
+    private fun settle(vx: Float) {
+        val width = screen().first
         val centre = params.x + pad + body / 2
-        val left = centre < screen().first / 2
+        val left = centre < width / 2
         if (left != onLeft) { onLeft = left; invalidate() }
-        prefs.edit().putBoolean("floaterLeft", onLeft).putInt("floaterY", params.y).apply()
+        val fling = 900 * dp
+        val toEdge = if (left) vx < -fling else vx > fling
+        val pastEdge = if (left) centre < body / 4 else centre > width - body / 4
+        stashed = toEdge || pastEdge
+        prefs.edit().putBoolean("floaterLeft", onLeft).putInt("floaterY", params.y).putBoolean("floaterStashed", stashed).apply()
         slide()
     }
 
     /** Glide to the resting spot for the current state (tucked + faded, or out + full). */
     private fun slide() {
         snap?.cancel()
-        animate().alpha(if (tucked) REST_ALPHA else 1f).setDuration(220).start()
+        animate().alpha(restAlpha()).setDuration(220).start()
         snap = ValueAnimator.ofInt(params.x, restX()).apply {
             duration = 220
             interpolator = DecelerateInterpolator(2f)
@@ -179,7 +217,7 @@ class Floater(ctx: Context, private val onTap: () -> Unit) : View(ctx) {
     /** Re-dock after the screen size changes (rotation, folding). */
     fun redock() {
         if (!isAttachedToWindow) return
-        params.x = restX(); params.y = clampY(params.y); alpha = if (tucked) REST_ALPHA else 1f
+        params.x = restX(); params.y = clampY(params.y); alpha = restAlpha()
         wm.updateViewLayout(this, params)
     }
 

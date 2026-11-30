@@ -19,11 +19,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -120,6 +123,27 @@ class ScreenshotTest {
     }
 
     @Test fun moneyTabWithoutWidget() = shot("c-money-setup") { Frame(CatchUpState(null, null, comp.groups, emptyList(), false, addKite = {}, kiteIcon = kiteIcon), Tab.Money) }
+
+    /** The HUD over an app: the small card beside Boo, with Mom's row tapped open (every message + Open). */
+    @Test fun hudWithExpandedRow() {
+        val mom = Line("mom", wa, "Mom", "Call me after clinic", 3, "4:02 pm", open = {}, full = "Mom: Are you free tonight?\nMom: Papa wants to talk\nMom: Call me after clinic", dismiss = {})
+        val state = CatchUpState(comp.since, comp.kite, listOf(Group(Section.Messages, listOf(mom) + comp.groups[0].lines.drop(1).map { Line(it.key, it.icon, it.title, it.text, it.count, it.time, dismiss = {}) })), comp.tasks, false)
+        compose.setContent {
+            Box(Modifier.fillMaxSize().background(Color(0xFFEEF1F5))) {
+                Box(Modifier.fillMaxSize().background(Color(0x4D000000)))
+                Box(
+                    Modifier.offset(x = (412 - 54 - 6 - 340).dp, y = 140.dp).size(340.dp, 549.dp).clip(RoundedCornerShape(22.dp))
+                        .border(1.dp, SheetEdge, RoundedCornerShape(22.dp)).background(SheetBg, RoundedCornerShape(22.dp)),
+                ) { CatchUp(state, Tab.All, {}, null, "Boo", CatchUpActions(), handle = false, expand = {}) }
+                AndroidView(
+                    factory = { Floater(it) {}.apply { this.count = 9 } },
+                    modifier = Modifier.offset(x = (412 - 54 - 12).dp, y = (180 - 12).dp).size(84.dp),
+                )
+            }
+        }
+        compose.onNodeWithText("Mom").performClick()
+        compose.onRoot().captureRoboImage("build/screens/hud.png")
+    }
 
     @Test fun allQuiet() = shot("c-quiet") { Frame(CatchUpState(null, null, emptyList(), emptyList(), false), count = 0) }
 }
