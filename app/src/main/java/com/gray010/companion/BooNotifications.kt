@@ -2,7 +2,6 @@ package com.gray010.companion
 
 import android.app.Notification
 import android.content.Context
-import android.content.Intent
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.provider.Settings
@@ -20,6 +19,7 @@ class BooNotifications : NotificationListenerService() {
 
     private val prefs by lazy { getSharedPreferences("boo", Context.MODE_PRIVATE) }
     private var floater: Floater? = null
+    private var hud: Hud? = null
 
     override fun onListenerConnected() {
         instance = this
@@ -28,6 +28,7 @@ class BooNotifications : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         instance = null
+        hud?.remove(); hud = null
         floater?.hide()
         floater = null
     }
@@ -42,13 +43,13 @@ class BooNotifications : NotificationListenerService() {
 
     /** Shows or hides the floater to match the "Appear on top" permission, and updates its badge. */
     fun refreshFloater() {
-        if (!Settings.canDrawOverlays(this)) { floater?.hide(); floater = null; return }
+        if (!Settings.canDrawOverlays(this)) { hud?.remove(); hud = null; floater?.hide(); floater = null; return }
         val f = floater ?: run {
             // An overlay needs a window context; a plain service context isn't a visual one.
             val display = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
             val wc = createWindowContext(display, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
-            Floater(wc) { startActivity(Intent(this, GlanceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                .also { floater = it; it.show() }
+            val h = Hud(wc).also { hud = it }
+            Floater(wc, h::toggle).also { floater = it; it.show() }
         }
         f.count = waiting()
     }

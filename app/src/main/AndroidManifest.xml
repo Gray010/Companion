@@ -40,15 +40,13 @@
         android:theme="@android:style/Theme.Material.NoActionBar">
         <receiver android:name=".Alarms" android:exported="false" />
 
-        <!-- The catch-up sheet. The app icon opens it too; its first open doubles as setup. -->
+        <!-- Boo's own app screen (full screen, like any app); its first open doubles as setup. Over other apps, Boo's HUD (Hud.kt) is the quick look. -->
         <activity
             android:name=".GlanceActivity"
             android:exported="true"
-            android:excludeFromRecents="true"
             android:launchMode="singleTask"
-            android:taskAffinity=""
             android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Sheet">
+            android:theme="@style/App">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

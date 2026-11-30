@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -30,7 +31,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.animation.animateContentSize
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -78,8 +86,8 @@ private val SegBg = Color(0xFF0C1015)
 internal val SegEdge = Color(0xFF29313C)
 private val SegOn = Color(0xFF1F2833)
 internal val CardBg = Color(0xFF181E27)
-private val TileBg = Color(0xFF1C2430)
-private val TileEdge = Color(0xFF2C3644)
+internal val TileBg = Color(0xFF1C2430)
+internal val TileEdge = Color(0xFF2C3644)
 private val Check = Color(0xFF5B6778)
 val SheetShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
 
@@ -101,7 +109,12 @@ internal val Button = type(14.sp, 600, OnAccent)
 // ---- what the sheet shows ----
 
 /** One conversation or update: the latest notification, with how many messages it holds. */
-class Line(val key: String, val icon: ImageBitmap?, val title: String, val text: String, val count: Int, val time: String, val open: (() -> Unit)? = null)
+class Line(
+    val key: String, val icon: ImageBitmap?, val title: String, val text: String, val count: Int, val time: String,
+    val open: (() -> Unit)? = null,
+    val full: String = text, // tap expands to this: every message, or the notification's long text
+    val dismiss: (() -> Unit)? = null, // swipe it away; clears it from the phone too
+)
 
 class Group(val section: Section, val lines: List<Line>)
 
@@ -146,10 +159,15 @@ class CatchUpActions(
 // Controls keep the comp's 36dp height: Compose widens the tap area of anything smaller than 48dp on its own.
 
 @Composable
-fun CatchUp(state: CatchUpState, tab: Tab, onTab: (Tab) -> Unit, reply: Reply?, booName: String, actions: CatchUpActions, modifier: Modifier = Modifier) {
+fun CatchUp(
+    state: CatchUpState, tab: Tab, onTab: (Tab) -> Unit, reply: Reply?, booName: String, actions: CatchUpActions, modifier: Modifier = Modifier,
+    handle: Boolean = true, // the sheet's drag handle; the app screen and the HUD have none
+    expand: (() -> Unit)? = null, // the HUD's "open the full app" button
+) {
     Column(modifier) {
-        Box(Modifier.padding(top = 10.dp, bottom = 6.dp).align(Alignment.CenterHorizontally).size(36.dp, 4.dp).background(Handle, RoundedCornerShape(2.dp)))
-        Header(state, booName, actions.clear)
+        if (handle) Box(Modifier.padding(top = 10.dp, bottom = 6.dp).align(Alignment.CenterHorizontally).size(36.dp, 4.dp).background(Handle, RoundedCornerShape(2.dp)))
+        else Spacer(Modifier.height(8.dp))
+        Header(state, booName, actions.clear, expand)
         Tabs(tab, onTab)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 8.dp)) { body(state, tab, actions) }
         Ask(booName, reply, actions)
@@ -157,7 +175,7 @@ fun CatchUp(state: CatchUpState, tab: Tab, onTab: (Tab) -> Unit, reply: Reply?, 
 }
 
 @Composable
-private fun Header(state: CatchUpState, booName: String, clear: () -> Unit) {
+private fun Header(state: CatchUpState, booName: String, clear: () -> Unit, expand: (() -> Unit)?) {
     Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Face(40.dp)
         Spacer(Modifier.width(12.dp))
@@ -173,6 +191,14 @@ private fun Header(state: CatchUpState, booName: String, clear: () -> Unit) {
                     .height(36.dp).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { Text("Clear", style = Button) }
+        }
+        expand?.let { open ->
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, TileEdge, RoundedCornerShape(12.dp)).background(TileBg)
+                    .clickable(onClickLabel = "Open $booName's app", onClick = open).height(36.dp).padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Open", style = type(14.sp, 600)) }
         }
     }
 }
@@ -290,7 +316,7 @@ private fun KiteCard(k: Kite) {
 }
 
 @Composable
-private fun Item(onClick: (() -> Unit)?, label: String?, content: @Composable RowScope.() -> Unit) {
+private fun Item(onClick: (() -> Unit)?, label: String?, divider: Boolean = true, content: @Composable RowScope.() -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClickLabel = label, onClick = onClick) else Modifier)
@@ -298,19 +324,51 @@ private fun Item(onClick: (() -> Unit)?, label: String?, content: @Composable Ro
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) { content() }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Divider))
+    if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(Divider))
+}
+
+/** Tap = expand (whole text + Open), swipe either way = dismiss, like the notification shade. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LineRow(l: Line) {
+    val dismiss = l.dismiss
+    if (dismiss == null) { LineBody(l); return }
+    val swipe = rememberSwipeToDismissBoxState(confirmValueChange = { v -> if (v != SwipeToDismissBoxValue.Settled) dismiss(); true })
+    SwipeToDismissBox(
+        swipe,
+        backgroundContent = {
+            Box(Modifier.fillMaxSize().background(CardBg).padding(horizontal = 20.dp), contentAlignment = if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart) {
+                Text("Cleared", style = Meta)
+            }
+        },
+        modifier = Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Dismiss") { dismiss(); true }) },
+    ) { LineBody(l) }
 }
 
 @Composable
-private fun LineRow(l: Line) = Item(l.open, "Open") {
-    Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp))) {
-        if (l.icon != null) Image(l.icon, contentDescription = null, modifier = Modifier.size(32.dp))
+private fun LineBody(l: Line) {
+    var open by remember(l.key) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().background(SheetBg).animateContentSize()) {
+        Item({ open = !open }, if (open) "Collapse" else "Expand", divider = false) {
+            Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp))) {
+                if (l.icon != null) Image(l.icon, contentDescription = null, modifier = Modifier.size(32.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(l.title, style = RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (open) Text(l.full.ifEmpty { l.text }, style = RowText.copy(color = Fg), modifier = Modifier.padding(top = 2.dp))
+                else if (l.text.isNotEmpty()) Text(l.text, style = RowText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(if (l.count > 1) "${l.count} · ${l.time}" else l.time, style = Meta, maxLines = 1)
+        }
+        if (open) l.open?.let { go ->
+            Box(
+                Modifier.padding(start = 60.dp, bottom = 10.dp).clip(RoundedCornerShape(12.dp)).background(Accent)
+                    .clickable(onClickLabel = "Open in the app", onClick = go).height(36.dp).padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Open", style = Button) }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Divider))
     }
-    Column(Modifier.weight(1f)) {
-        Text(l.title, style = RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (l.text.isNotEmpty()) Text(l.text, style = RowText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-    Text(if (l.count > 1) "${l.count} · ${l.time}" else l.time, style = Meta, maxLines = 1)
 }
 
 @Composable

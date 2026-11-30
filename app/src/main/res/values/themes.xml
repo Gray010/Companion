@@ -1,9 +1,6 @@
 <resources>
-    <!-- The catch-up floats over whatever app he was in: transparent window, the sheet draws its own scrim. -->
-    <style name="Sheet" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowAnimationStyle">@null</item>
-        <item name="android:backgroundDimEnabled">false</item>
+    <!-- Boo's app screen: a normal full-screen window in the sheet's colour, so there's no white flash before Compose draws. -->
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/sheet</item>
     </style>
 </resources>

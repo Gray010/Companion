@@ -79,6 +79,10 @@ Claude Code only loads skills one folder deep (`.claude/skills/<name>/SKILL.md`)
 - `ui-compose-screens-footguns`
 - `ui-compose-visuals-footguns`
 - `ui-rive-rigging-components`
+- `ui-cast` (genjutsu: animate one existing UI)
+- `ui-paint` (genjutsu: whole visual look and design system)
+- `ui-bunshin` (genjutsu: whole website with a team of agents; web only, not for the app)
+- `ui-genjutsu` folder holds the shared `_jutsu` modules the three above load (no SKILL.md of its own)
 
 ## `core-` Core Android: baseline, debugging, testing, CI
 - `core-android-dev`
