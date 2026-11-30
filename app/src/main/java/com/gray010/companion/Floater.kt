@@ -1,6 +1,5 @@
 package com.gray010.companion
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -8,59 +7,56 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.VelocityTracker
-import android.view.ViewConfiguration
-import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 
 /**
- * Boo on the screen edge (mockup D-floater): with nothing new he rests at 40%, half tucked into the edge, no badge;
- * when something arrives he slides out full with the count badge. Just Boo himself, 60dp, no frame or ring.
- * Drag it up/down or across; it snaps to the nearest edge and remembers where it sat.
- * Fling him at the edge (or drag him half off it) and he tucks away to a sliver until he's tapped or pulled back out.
- * A plain View drawn once per change: no animation loop, nothing runs while it sits still.
+ * Boo sits in the camera hole (punch-hole cutout): a 48dp overlay window centred on the cutout, nothing else.
+ * Touches outside him pass straight through to the app underneath. Tap him to open the catch-up card (Hud).
+ * Badge = items waiting. Idle: a squash-blink every 4-9 s, otherwise nothing animates.
  */
 @SuppressLint("ViewConstructor")
 class Floater(ctx: Context, private val onTap: (Anchor) -> Unit) : View(ctx) {
 
     private val dp = resources.displayMetrics.density
     private val wm = ctx.getSystemService(WindowManager::class.java)
-    private val prefs = ctx.getSharedPreferences("boo", Context.MODE_PRIVATE)
-
-    private val body = 60 * dp
-    private val pad = 12 * dp // room for the shadow; the window is the pill plus this margin
-    private val tuck = 34 * dp // at rest, 34 of the 60dp hide past the edge (D-floater-rest)
-    private val stashTuck = 46 * dp // tucked away by hand: a 14dp sliver stays out to grab
-    private var stashed = prefs.getBoolean("floaterStashed", false)
-    private val tucked get() = stashed || count == 0
-    private var onLeft = prefs.getBoolean("floaterLeft", false)
+    private val size = (48 * dp).toInt()
+    private val handler = Handler(Looper.getMainLooper())
+    private val blinkTick = Runnable { blink() }
 
     var count = -1 // set to 0 in init, so the first real value counts as a change
         set(v) {
-            val was = tucked
+            val was = field
             field = v
-            contentDescription = if (v == 0) "${name()}. Tap to catch up. Fling to the edge to tuck away." else "${name()}, $v new. Tap to catch up."
+            contentDescription = if (v == 0) "Boo. Tap to catch up." else "Boo, $v new. Tap to catch up."
             invalidate()
-            if (isAttachedToWindow && !dragging && (was != tucked || stashed)) slide() // stashed: just brighten the sliver
+            if (isAttachedToWindow && was <= 0 && v > 0) wake()
         }
 
     private val params = WindowManager.LayoutParams(
-        (body + 2 * pad).toInt(), (body + 2 * pad).toInt(),
+        size, size,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT,
-    ).apply { gravity = Gravity.TOP or Gravity.START }
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        // Coordinates are full-screen, so the cutout doesn't push him off the spot we place him on.
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+    }
 
     private val face = Paint(Paint.FILTER_BITMAP_FLAG)
     private val badge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0A84FF.toInt() }
     private val badgeText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFFFFFFF.toInt()
-        textSize = 12 * resources.displayMetrics.scaledDensity
+        textSize = 11 * resources.displayMetrics.scaledDensity
         textAlign = Paint.Align.CENTER
         typeface = resources.getFont(R.font.inter)
         fontVariationSettings = "'wght' 700" // Inter ships as one variable font
@@ -73,155 +69,88 @@ class Floater(ctx: Context, private val onTap: (Anchor) -> Unit) : View(ctx) {
         count = 0
     }
 
+    /** Places him over the cutout and shows him. */
     fun show() {
         if (isAttachedToWindow) return
-        params.y = prefs.getInt("floaterY", (screen().second * 0.2f).toInt())
-        params.x = restX()
-        alpha = restAlpha()
+        place()
         wm.addView(this, params)
+        scheduleBlink()
     }
 
     fun hide() { if (isAttachedToWindow) wm.removeView(this) }
 
-    /** Screen size in px and the system-bar band to keep clear of, so he can always reach Boo. */
-    private fun screen(): Triple<Int, Int, Pair<Int, Int>> {
+    /** Re-centres him on the cutout after the screen changes (rotation, folding). */
+    fun redock() {
+        if (!isAttachedToWindow) return
+        place()
+        wm.updateViewLayout(this, params)
+    }
+
+    /** Centre of the camera cutout, from the window's own cutout rect; a top-centre fallback when there is none. */
+    private fun place() {
         val m = wm.currentWindowMetrics
-        val bars = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
-        return Triple(m.bounds.width(), m.bounds.height(), bars.top to bars.bottom)
-    }
-
-    /** Faded while resting; a stashed Boo with news brightens so the sliver is noticed. */
-    private fun restAlpha() = if (!tucked) 1f else if (stashed && count > 0) 0.9f else REST_ALPHA
-
-    /** Where the HUD grows from: his side facing the screen, at his resting spot. */
-    private fun anchor(): Anchor {
-        val x = restX() + pad.toInt()
-        return Anchor(if (onLeft) x + body.toInt() else x, params.y + (pad + body / 2).toInt(), onLeft)
-    }
-
-    private fun restX(): Int {
-        val hide = if (stashed) stashTuck else if (tucked) tuck else 0f
-        return if (onLeft) (-hide - pad).toInt() else (screen().first - body + hide - pad).toInt()
+        val hole: Rect = m.windowInsets.displayCutout?.boundingRects?.firstOrNull()
+            ?: Rect(m.bounds.centerX() - (10 * dp).toInt(), 0, m.bounds.centerX() + (10 * dp).toInt(), (10 * dp).toInt())
+        params.x = hole.centerX() - size / 2
+        params.y = hole.centerY() - size / 2
     }
 
     override fun onDraw(c: Canvas) {
-        val l = pad
-        val t = pad
-        val r = RectF(l, t, l + body, t + body)
-        c.drawBitmap(art, null, r, face)
-
+        c.drawBitmap(art, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), face)
         if (count > 0) {
             val label = if (count > 99) "99+" else count.toString()
-            val h = 20 * dp
-            val w = maxOf(h, badgeText.measureText(label) + 10 * dp)
-            val bx = if (onLeft) r.right - 4 * dp - w else r.left + 4 * dp
-            val by = r.top + 4 * dp
+            val h = 18 * dp
+            val w = maxOf(h, badgeText.measureText(label) + 8 * dp)
+            val bx = width - w
+            val by = height - h
             c.drawRoundRect(bx, by, bx + w, by + h, h / 2, h / 2, badge)
             val fm = badgeText.fontMetrics
             c.drawText(label, bx + w / 2, by + h / 2 - (fm.ascent + fm.descent) / 2, badgeText)
         }
     }
 
-    // ---- drag, snap, tap ----
-
-    private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
-    private var downX = 0f
-    private var downY = 0f
-    private var startX = 0
-    private var startY = 0
-    private var dragging = false
-    private var snap: ValueAnimator? = null
-    private var velocity: VelocityTracker? = null
+    // ---- tap, press, idle blink, wake-up pop ----
 
     @SuppressLint("ClickableViewAccessibility") // performClick() is called on tap below
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) { velocity?.recycle(); velocity = VelocityTracker.obtain() }
-        // Screen coords: the window itself moves while he drags, so view-local ones would read as standing still.
-        MotionEvent.obtain(e).also { it.setLocation(e.rawX, e.rawY); velocity?.addMovement(it); it.recycle() }
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                snap?.cancel()
-                animate().cancel()
-                alpha = 1f // full while he's holding him
-                downX = e.rawX; downY = e.rawY; startX = params.x; startY = params.y; dragging = false
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val dx = e.rawX - downX
-                val dy = e.rawY - downY
-                if (!dragging && dx * dx + dy * dy > slop * slop) dragging = true
-                if (dragging) {
-                    params.x = (startX + dx).toInt()
-                    params.y = clampY((startY + dy).toInt())
-                    wm.updateViewLayout(this, params)
-                }
-            }
-            MotionEvent.ACTION_UP -> {
-                velocity?.computeCurrentVelocity(1000)
-                val vx = velocity?.xVelocity ?: 0f
-                if (dragging) settle(vx)
-                else if (stashed) stash(false) // a tap on the sliver brings him back out; the next tap opens the HUD
-                else { slide(); performClick() }
-                velocity?.recycle(); velocity = null
-            }
-            MotionEvent.ACTION_CANCEL -> { if (dragging) settle(0f) else slide(); velocity?.recycle(); velocity = null }
+            MotionEvent.ACTION_DOWN -> press(0.9f)
+            MotionEvent.ACTION_UP -> { press(1f); performClick() }
+            MotionEvent.ACTION_CANCEL -> press(1f)
         }
         return true
     }
 
     override fun performClick(): Boolean {
         super.performClick()
-        if (stashed) stash(false) else onTap(anchor())
+        onTap(Anchor(params.x + size / 2, params.y + size, false)) // the card grows out from his bottom edge
         return true
     }
 
-    private fun stash(on: Boolean) {
-        stashed = on
-        prefs.edit().putBoolean("floaterStashed", on).apply()
-        slide()
+    /** Presses in while held and springs back on release. */
+    private fun press(s: Float) {
+        animate().cancel()
+        animate().scaleX(s).scaleY(s).setDuration(120).setInterpolator(DecelerateInterpolator()).start()
     }
 
-    private fun clampY(y: Int): Int {
-        val (_, h, bars) = screen()
-        return y.coerceIn(bars.first - pad.toInt(), h - bars.second - (body + pad).toInt())
+    /** New items: he pops up and settles, once. */
+    private fun wake() {
+        animate().cancel()
+        scaleX = 0.7f; scaleY = 0.7f
+        animate().scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(OvershootInterpolator(2f)).start()
     }
 
-    /**
-     * Snap to the nearer edge (animation follows the system animation scale, so "remove animations" makes it instant).
-     * Flung toward that edge, or let go with his middle past it: tuck him away. Anywhere else: he's out again.
-     */
-    private fun settle(vx: Float) {
-        val width = screen().first
-        val centre = params.x + pad + body / 2
-        val left = centre < width / 2
-        if (left != onLeft) { onLeft = left; invalidate() }
-        val fling = 900 * dp
-        val toEdge = if (left) vx < -fling else vx > fling
-        val pastEdge = if (left) centre < body / 4 else centre > width - body / 4
-        stashed = toEdge || pastEdge
-        prefs.edit().putBoolean("floaterLeft", onLeft).putInt("floaterY", params.y).putBoolean("floaterStashed", stashed).apply()
-        slide()
-    }
-
-    /** Glide to the resting spot for the current state (tucked + faded, or out + full). */
-    private fun slide() {
-        snap?.cancel()
-        animate().alpha(restAlpha()).setDuration(220).start()
-        snap = ValueAnimator.ofInt(params.x, restX()).apply {
-            duration = 220
-            interpolator = DecelerateInterpolator(2f)
-            addUpdateListener { if (isAttachedToWindow) { params.x = it.animatedValue as Int; wm.updateViewLayout(this@Floater, params) } }
-            start()
-        }
-    }
-
-    /** Re-dock after the screen size changes (rotation, folding). */
-    fun redock() {
+    /** Squash instead of an eyelid: the art has no eye coordinates yet. shortcut: real eyelid once the art gives eye positions. */
+    private fun blink() {
         if (!isAttachedToWindow) return
-        params.x = restX(); params.y = clampY(params.y); alpha = restAlpha()
-        wm.updateViewLayout(this, params)
+        animate().scaleY(0.15f).setDuration(90).withEndAction { animate().scaleY(1f).setDuration(120).start() }.start()
+        scheduleBlink()
     }
 
-    private fun name() = prefs.getString("name", "Boo") ?: "Boo"
+    private fun scheduleBlink() { handler.removeCallbacks(blinkTick); handler.postDelayed(blinkTick, (4000L..9000L).random()) }
 
-    private companion object { const val REST_ALPHA = 0.4f }
+    override fun onDetachedFromWindow() {
+        handler.removeCallbacks(blinkTick)
+        super.onDetachedFromWindow()
+    }
 }
