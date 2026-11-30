@@ -58,6 +58,11 @@ Model and Colab facts live in CLAUDE.md section "Decisions added after handoff #
 | Fits: repo's `control-pokeclaw-android-ai-agent` (its manifest sample has extra permissions, take the pattern only), `perf-mobile-energy-efficiency-review`, `control-android-permissions-security` | repo | 2026-11-28 |
 | Don't fit: a11y-bridge (serves the screen over HTTP, breaks no-network rule), android-use (adb from a computer), android-accessibility checklists (TalkBack/UI audits) | [a11y-bridge](https://www.skills.sh/site/modelscope.cn/a11y-bridge), [android-use](https://skills.sh/agentiveau/myagentive/android-use), [android-accessibility](https://skills.sh/new-silvermoon/awesome-android-skills/android-accessibility) | 2026-11-28 |
 
+## Other apps
+| Fact | Source | Checked |
+|---|---|---|
+| LiveBridge (appsfolder/livebridge, Flutter + Kotlin, GPL-3.0, 1.2k stars, last commit 2026-11-29): turns notifications into Android 16 Live Updates via a NotificationListenerService + `POST_PROMOTED_NOTIFICATIONS`; detects status (taxi, delivery, food order, weather) with per-language dictionaries; extracts OTPs; per-app filters. "Use Android 16 or newer", so it won't run on his Android 14. Declares INTERNET (README: "Dictionary auto-update"). Kotlin source not read | [GitHub](https://github.com/appsfolder/livebridge), [README](https://raw.githubusercontent.com/appsfolder/livebridge/main/README.md), [manifest](https://raw.githubusercontent.com/appsfolder/livebridge/main/android/app/src/main/AndroidManifest.xml) | 2026-11-30 |
+
 ## Cloud session
 | Fact | Source | Checked |
 |---|---|---|
