@@ -91,6 +91,10 @@ button{background:none;border:0;cursor:pointer}
 .card{flex:0 0 var(--cw,312px);height:var(--ch,300px);scroll-snap-align:start;border-radius:var(--cr,24px);padding:max(10px,calc(var(--cw,312px) / 20));display:flex;flex-direction:column;position:relative;
   background:var(--tbg);color:var(--tink);transition:min-height .25s,height .25s}
 .strip .card{width:var(--cw,312px);min-width:0;overflow:hidden}
+.strip{align-items:flex-start}
+.apps5{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%;text-align:center;font-size:11px;font-weight:500;color:var(--hm)}
+.apps5 .ico{width:54px;height:54px;border-radius:17px;font-size:20px;margin:0 auto 5px}
+.card .apps5{color:var(--tmut)}
 .stack .card,.growbox .card{flex:none;height:auto}
 .tinyc .strip .card .foot,.tinyc .strip .card .sub,.tinyc .strip .card .grab{display:none}
 .tinyc .strip .card h3{font-size:15px}
@@ -236,16 +240,17 @@ const BGS={black:{bg:'#07090C',line:'#1A2029',chip:'#161C24',hi:'#E8EDF4',hm:'#9
   light:{bg:'#F4F6F9',line:'#E1E6EC',chip:'#E7EBF0',hi:'#14202B',hm:'#5B6878'}};
 const FONTS={inter:['Inter,system-ui,sans-serif','"Space Grotesk",Inter,sans-serif'],grotesk:['"Space Grotesk",Inter,sans-serif','"Space Grotesk",Inter,sans-serif'],round:['Nunito,Inter,sans-serif','Nunito,Inter,sans-serif']};
 
-const NAMES={boo:"Boo's line",warn:'Warnings',next:'Coming up',msg:'Messages',kite:'Kite',ord:'Orders',day:'Today',apps:'Up next',now:'Running now',tog:'Quick toggles + command box'};
+const NAMES={boo:"Boo's line",warn:'Warnings',next:'Coming up',msg:'Messages',kite:'Kite',ord:'Orders',day:'Today',apps:'Up next',now:'Running now',tog:'Command bar'};
 // defaults = his saved setup (docs/mockups/G-setup.json)
-const DEF={"mix":"custom","secs":[{"k":"warn","on":true,"style":"slim","tint":"sand"},{"k":"now","on":false,"style":"card","tint":"slate"},{"k":"boo","on":true,"style":"slim","tint":"mint"},{"k":"msg","on":true,"style":"card","tint":"mint"},{"k":"next","on":true,"style":"card","tint":"slate"},{"k":"day","on":false,"style":"card","tint":"lilac"},{"k":"kite","on":true,"style":"grow","tint":"mint"},{"k":"ord","on":true,"style":"grow","tint":"sand"},{"k":"apps","on":true,"style":"slim","tint":"peach"},{"k":"tog","on":true,"style":"slim","tint":"slate"}],
-  "width":"full","height":55,"radius":42,"density":"comfy","textSize":90,"dividers":true,"headers":false,"cardWidth":272,"cardHeight":190,"cardRadius":16,"cardTone":"deep","cardLayout":"swipe","dots":true,"bg":"black","accent":"mint","font":"inter","anim":"grow","speed":240,"dim":20,"autoClose":"15","mood":"busy","zone":false,"pin":true,"notes":""};
+const DEF={"cardAuto":true,"mix":"custom","secs":[{"k":"warn","on":true,"style":"slim","tint":"sand"},{"k":"now","on":false,"style":"card","tint":"slate"},{"k":"boo","on":true,"style":"slim","tint":"mint"},{"k":"msg","on":true,"style":"card","tint":"mint"},{"k":"next","on":true,"style":"card","tint":"slate"},{"k":"day","on":false,"style":"card","tint":"lilac"},{"k":"kite","on":true,"style":"grow","tint":"mint"},{"k":"ord","on":true,"style":"grow","tint":"sand"},{"k":"apps","on":true,"style":"slim","tint":"peach"},{"k":"tog","on":true,"style":"slim","tint":"slate"}],
+  "width":"full","height":70,"radius":42,"density":"comfy","textSize":90,"dividers":true,"headers":false,"cardWidth":368,"cardHeight":270,"cardRadius":26,"cardTone":"deep","cardLayout":"swipe","dots":true,"bg":"black","accent":"mint","font":"inter","anim":"grow","speed":240,"dim":20,"autoClose":"never","mood":"busy","zone":false,"pin":true,"notes":""};
 const MIX={split:{l:'Split',h:'Status + Messages as slim rows, Kite + Orders as swipe cards.'},grow:{l:'Rows that grow',h:'Everything starts as a slim row. Tap a row to open its card in place.'},
   peek:{l:'Peek strip',h:'Slim status, then a card strip. Cards show one line until you swipe to them.'},cards:{l:'All cards',h:'Everything is a card.'},slim:{l:'All slim',h:'Everything is a slim row, no cards.'},custom:{l:'Custom',h:'You set each section yourself below.'}};
 
 let C; try{C=JSON.parse(localStorage.getItem('booHud3'))}catch(e){}
 if(!C||!C.secs) C=JSON.parse(JSON.stringify(DEF));
 if(C.pin===undefined) C.pin=true;
+if(C.cardAuto===undefined) C.cardAuto=true;
 C.cardHeight=Math.max(90,C.cardHeight); C.cardWidth=Math.max(140,C.cardWidth);
 const save=()=>{try{localStorage.setItem('booHud3',JSON.stringify(C))}catch(e){}};
 const grown=new Set(); let peekIdx=0;
@@ -258,6 +263,7 @@ const emptyB=t=>`<div class="empty"><img src="${BOO}" alt="">${t}</div>`;
 const busy=()=>C.mood==='busy';
 const nextActs=`<div class="acts"><button data-act="snz">Snooze 10 min</button><button class="ok" data-act="done">Done</button></div>`;
 let nextS={t:'Call the lab',s:'Reminder · in 48 min',w:'5:00 pm'};
+const APPS=[['kt','K','Kite'],['wa','W','WhatsApp'],['yt','▶','YouTube'],['am','a','Amazon'],['tgm','T','Telegram']].map(a=>`<div><span class="ico ${a[0]}">${a[1]}</span>${a[2]}</div>`).join(''); // max 5
 
 const S={
  boo:{hide:()=>false, sum:()=>lines[C.mood].replace(/<\/?b>/g,''),
@@ -266,30 +272,30 @@ const S={
  warn:{hide:()=>!busy(), sum:()=>'Battery 14%. Charge before gym.',
    slim:()=>`<div class="srow"><i class="dotw"></i><span class="warnt">Battery 14%. Charge before gym, or I'll go quiet at 5%.</span></div>`,
    card:()=>({h:'Heads up',sub:'Only shows when something\'s off',body:`<div style="font-size:15px;font-weight:600">Battery 14%</div><div style="font-size:13px;margin-top:4px;opacity:.75">Charge before gym, or I'll go quiet at 5%.</div>`})},
- next:{hide:()=>false, sum:()=>`${nextS.t} · ${nextS.w}`,
+ next:{hide:()=>!nextS, sum:()=>`${nextS.t} · ${nextS.w}`,
    slim:()=>`<div class="srow" style="flex-wrap:wrap"><div class="t"><b>${nextS.t}</b><small>${nextS.s}</small></div><span class="when num">${nextS.w}</span>${nextActs}</div>`,
    card:()=>({h:'Coming up',sub:nextS.s,body:`<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:17px">${nextS.t}</b><b class="num">${nextS.w}</b></div><div style="height:12px"></div>${nextActs}`})},
- msg:{hide:()=>false, sum:()=>busy()?'Mom: Call me after clinic':'No new messages', badge:()=>busy()?'9':'',
+ msg:{hide:()=>!busy(), sum:()=>busy()?'Mom: Call me after clinic':'No new messages', badge:()=>busy()?'9':'',
    slim:()=>(C.headers?`<div class="grp-h">Messages${busy()?' · 9':''}</div>`:'')+(busy()?msgs.map(m=>li(m,'srow')).join(''):`<div class="srow"><span class="t"><span>No new messages since 3:40 pm.</span></span></div>`),
    card:()=>({h:'Messages',sub:'WhatsApp, Telegram, SMS',body:busy()?msgs.map(m=>li(m,'li')).join(''):emptyB('No new messages since 3:40 pm.'),foot:['Swipe a row to clear','Open all']})},
  kite:{hide:()=>false, sum:()=>"Day's P&L +₹1,240.50",
    slim:()=>`<div class="srow"><span class="ico kt">K</span><div class="t"><b>Kite</b><span>Day's P&amp;L · read 4:05 pm</span></div><b class="num" style="color:#4BE08F;font-size:16px">+₹1,240.50</b></div>`,
    card:()=>({h:'Kite',sub:"Day's P&L · read 4:05 pm",body:`<div class="big num">+₹1,240.50</div><div class="num" style="font-size:13px;font-weight:600;opacity:.7;margin-top:2px">+0.52% today · market closed</div><div style="margin-top:14px;font-size:12px;font-weight:600;opacity:.7">FROM YOUR SCREENER</div><div style="margin-top:8px;line-height:2"><span class="tick">TATAPOWER</span><span class="tick">IRCTC</span><span class="tick">LT</span></div>`,foot:["From Kite's screen",'Open Kite']})},
- ord:{hide:()=>false, sum:()=>busy()?'Ultrasound gel · out for delivery, by 7 pm':'Nothing on the way', badge:()=>busy()?'2':'',
+ ord:{hide:()=>!busy(), sum:()=>busy()?'Ultrasound gel · out for delivery, by 7 pm':'Nothing on the way', badge:()=>busy()?'2':'',
    slim:()=>busy()?`<div class="srow"><span class="ico am">a</span><div class="t"><b>Ultrasound gel, 5 L</b><span>Out for delivery · by 7 pm</span></div></div><div class="srow"><span class="ico am">a</span><div class="t"><b>Harrison's, 22nd ed.</b><span>Arriving Thursday</span></div></div>`:`<div class="srow"><span class="ico am">a</span><div class="t"><span>Nothing on the way.</span></div></div>`,
    card:()=>({h:'Orders',sub:"From Amazon's notifications",body:busy()?`<div class="li"><span class="ico am">a</span><div class="t"><b>Ultrasound gel, 5 L</b><span>Out for delivery · by 7 pm</span></div></div><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><div class="stepl"><span>Ordered</span><span>Shipped</span><span>Out</span><span>Here</span></div><div class="li" style="margin-top:8px"><span class="ico am">a</span><div class="t"><b>Harrison's, 22nd ed.</b><span>Arriving Thursday</span></div></div>`:emptyB('Nothing on the way.'),foot:['I\'ll walk it in when it lands','Open']})},
  day:{hide:()=>false, sum:()=>'5:00 Call the lab · 7:00 Tutoring review',
    slim:()=>[['5:00 pm','Call the lab','Reminder'],['7:00 pm','Tutoring batch review','Business · 1 hr'],['8:30 pm','Dinner with Riya','Personal']].map(e=>`<div class="srow"><span class="when num" style="width:62px">${e[0]}</span><div class="t"><b>${e[1]}</b><small>${e[2]}</small></div></div>`).join(''),
    card:()=>({h:'Today',sub:'Calendar + reminders',body:[['5:00 pm','Call the lab'],['7:00 pm','Tutoring batch review'],['8:30 pm','Dinner with Riya']].map(e=>`<div class="li"><span class="num" style="width:58px;font-size:12px;font-weight:600;opacity:.7">${e[0]}</span><div class="t"><b>${e[1]}</b></div></div>`).join(''),foot:['Tomorrow: gym 7:30','Open']})},
  apps:{hide:()=>false, sum:()=>'Kite, WhatsApp, YouTube',
-   slim:()=>`<div class="srow"><span class="ico kt">K</span><span class="ico wa">W</span><span class="ico yt">▶</span><span class="ico cal">31</span><div class="t"><span>Usually next after clinic</span></div></div>`,
-   card:()=>({h:'Up next',sub:'What you usually open now',body:`<div style="display:flex;gap:10px"><span class="ico kt" style="width:46px;height:46px">K</span><span class="ico wa" style="width:46px;height:46px">W</span><span class="ico yt" style="width:46px;height:46px">▶</span><span class="ico cal" style="width:46px;height:46px">31</span></div><p style="font-size:13px;margin:12px 0 0">Weekdays after clinic you open <b>Kite</b> first, then <b>WhatsApp</b>.</p>`,foot:['From your app history','Edit']})},
+   slim:()=>`<div class="srow"><div class="apps5">${APPS}</div></div>`,
+   card:()=>({h:'Up next',sub:'What you usually open now',body:`<div class="apps5">${APPS}</div>`})},
  now:{hide:()=>!busy(), sum:()=>'Kesariya · Spotify',
    slim:()=>`<div class="srow"><span class="ico sp">♪</span><div class="t"><b>Kesariya</b><span>Spotify · 1:24 / 4:28</span></div><span class="w">❚❚</span></div>`,
    card:()=>({h:'Running now',sub:'Music, timers, downloads',body:`<div class="li"><span class="ico sp">♪</span><div class="t"><b>Kesariya</b><span>Spotify · 1:24 / 4:28</span></div></div><div class="li"><span class="ico cal">⏱</span><div class="t"><b>Timer</b><span class="num">08:42 left</span></div></div>`})},
- tog:{hide:()=>false, sum:()=>'Torch, DND, Timer, Awake',
-   slim:()=>`<div class="srow" style="flex-wrap:wrap"><div class="tg4"><span>Torch</span><span>DND</span><span>Timer</span><span>Awake</span></div><div class="say">remind lab 5, msg mom late…</div></div>`,
-   card:()=>({h:'Quick',sub:'',body:`<div class="tg4"><span>Torch</span><span>DND</span><span>Timer</span><span>Awake</span></div><div class="say">remind lab 5, msg mom late…</div>`})}
+ tog:{hide:()=>false, sum:()=>'Type or say a command',
+   slim:()=>`<div class="srow"><div class="say" style="margin-top:0">remind lab 5, msg mom late…</div></div>`,
+   card:()=>({h:'Command',sub:'',body:`<div class="say">remind lab 5, msg mom late…</div>`})}
 };
 
 /* ---------- mix presets ---------- */
@@ -324,13 +330,13 @@ function render(){
   v.setProperty('--hh',Math.round(915*C.height/100)-20+'px');
   v.setProperty('--hr',C.radius+'px'); v.setProperty('--ts',C.textSize/100);
   v.setProperty('--rp',C.density==='compact'?'6px':C.density==='airy'?'14px':'10px');
-  v.setProperty('--cw',C.cardWidth+'px'); v.setProperty('--ch',C.cardHeight+'px'); v.setProperty('--cr',C.cardRadius+'px');
+  v.setProperty('--cw',C.cardWidth+'px'); v.setProperty('--ch',C.cardAuto?'auto':C.cardHeight+'px'); v.setProperty('--cr',C.cardRadius+'px');
   v.setProperty('--hbg',bg.bg); v.setProperty('--hline',bg.line); v.setProperty('--chip',bg.chip); v.setProperty('--hi',bg.hi); v.setProperty('--hm',bg.hm);
   v.setProperty('--blur',bg.blur||'none'); v.setProperty('--ac',ACCENTS[C.accent]); v.setProperty('--hf',f[0]); v.setProperty('--hd',f[1]);
   v.setProperty('--sp',C.speed+'ms'); v.setProperty('--dim',C.dim/100);
   phone.classList.remove('anim-grow','anim-drop','anim-fade'); phone.classList.add('anim-'+C.anim);
   $('#zone').classList.toggle('show',C.zone);
-  phone.classList.toggle('tinyc',C.cardHeight<170||C.cardWidth<200); // small cards drop the subtitle + footer instead of clipping them
+  phone.classList.toggle('tinyc',(!C.cardAuto&&C.cardHeight<170)||C.cardWidth<200); // small cards drop the subtitle + footer instead of clipping them
 
   const PINK=['apps','tog'], pinned=s=>C.pin&&PINK.includes(s.k);
   const all=C.secs.filter(s=>s.on&&!S[s.k].hide()), vis=all.filter(s=>!pinned(s));
@@ -372,7 +378,10 @@ function hookStrips(){
 
 hin.addEventListener('click',e=>{
   const g=e.target.closest('[data-grow]'); if(g){const k=g.dataset.grow;grown.has(k)?grown.delete(k):grown.add(k);render();return;}
-  const a=e.target.closest('[data-act]'); if(a){nextS=a.dataset.act==='snz'?{t:'Call the lab',s:'Snoozed 10 min',w:'5:10 pm'}:{t:'Dinner with Riya',s:'Calendar · in 4 hr',w:'8:30 pm'};render();}
+  const a=e.target.closest('[data-act]'); if(a){ // Done on the last one = nothing left, so the card vanishes
+    if(a.dataset.act==='snz') nextS={...nextS,s:'Snoozed 10 min'};
+    else nextS=nextS&&nextS.t==='Call the lab'?{t:'Dinner with Riya',s:'Calendar · in 4 hr',w:'8:30 pm'}:null;
+    render();}
 });
 
 /* ---------- open/close ---------- */
@@ -431,7 +440,8 @@ function buildControls(){
   const ca=$('#gCards');ca.innerHTML='';
   segF(ca,'Several cards in a row',{swipe:'Swipe sideways',stack:'Stack down'},'cardLayout');
   range(ca,'Card width','cardWidth',140,368,4,'px');
-  range(ca,'Card height (extra content scrolls inside)','cardHeight',90,380,5,'px');
+  toggle(ca,'Cards fit their content (height)','cardAuto');
+  range(ca,'Fixed card height (when the switch above is off)','cardHeight',90,380,5,'px');
   range(ca,'Card roundness','cardRadius',8,36,2,'px');
   segF(ca,'Card colour',{pastel:'Pastel',deep:'Deep (dark)'},'cardTone');
   toggle(ca,'Swipe dots','dots');
@@ -455,7 +465,7 @@ function summary(){
   const off=C.secs.filter(s=>!s.on).map(s=>NAMES[s.k]);
   return [`BOO HUD SETUP`,`Mix: ${MIX[C.mix].l}`,`Sections in order: ${on.join(' > ')||'none'}`,`Off: ${off.join(', ')||'none'}`,
    `HUD: width ${C.width}, max height ${C.height}%, corners ${C.radius}px, spacing ${C.density}, text ${C.textSize}%, dividers ${C.dividers?'on':'off'}, headers ${C.headers?'on':'off'}, bottom bar pinned ${C.pin?'yes':'no'}`,
-   `Cards: ${C.cardLayout==='swipe'?'swipe sideways':'stacked'}, ${C.cardWidth}px wide, ${C.cardHeight}px tall, corners ${C.cardRadius}px, ${C.cardTone}, dots ${C.dots?'on':'off'}`,
+   `Cards: ${C.cardLayout==='swipe'?'swipe sideways':'stacked'}, ${C.cardWidth}px wide, ${C.cardAuto?'height fits content':C.cardHeight+'px tall'}, corners ${C.cardRadius}px, ${C.cardTone}, dots ${C.dots?'on':'off'}`,
    `Look: background ${C.bg}, accent ${C.accent}, font ${C.font}`,
    `Motion: ${C.anim}, ${C.speed} ms, dim ${C.dim}%, auto-close ${C.autoClose}`,
    `Notes: ${($('#notes').value||'').trim()||'none'}`,
