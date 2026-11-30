@@ -26,6 +26,9 @@ class GlanceTest {
     @Test fun taskLines() {
         assertEquals("Call the lab" to 1_700_000_000_000L, Glance.task("Call the lab\t1700000000000"))
         assertEquals("Renew licence" to null, Glance.task("Renew licence"))
+        assertEquals("Call the lab" to 1_700_000_000_000L, Glance.task("Call the lab\t1700000000000\t42"))
+        assertEquals(42, Glance.taskId("Call the lab\t1700000000000\t42"))
+        assertEquals(null, Glance.taskId("Call the lab\t1700000000000"))
         assertTrue(Glance.dueSoon(now + 59 * 60_000L, now))
         assertTrue(Glance.dueSoon(now - 5 * 60_000L, now)) // overdue counts
         assertFalse(Glance.dueSoon(now + 61 * 60_000L, now))

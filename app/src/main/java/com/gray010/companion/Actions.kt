@@ -103,7 +103,7 @@ class Actions(private val ctx: Context) {
         }
         val id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
         am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), Alarms.reminder(ctx, id, text))
-        saveTask("$text\t${at.toInstant().toEpochMilli()}") // shows under Tasks with its time until he ticks it
+        saveTask("$text\t${at.toInstant().toEpochMilli()}\t$id") // shows under Tasks with its time until he ticks it
         return Reply("Got it. ${at.format(hhmm)}: $text.", Mood.Happy)
     }
 

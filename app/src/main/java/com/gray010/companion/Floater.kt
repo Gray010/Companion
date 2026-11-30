@@ -26,7 +26,7 @@ import android.view.animation.DecelerateInterpolator
  * A plain View drawn once per change: no animation loop, nothing runs while it sits still.
  */
 @SuppressLint("ViewConstructor")
-class Floater(ctx: Context, private val onTap: (Anchor) -> Unit) : View(ctx) {
+class Floater(ctx: Context) : View(ctx) {
 
     private val dp = resources.displayMetrics.density
     private val wm = ctx.getSystemService(WindowManager::class.java)
@@ -92,12 +92,6 @@ class Floater(ctx: Context, private val onTap: (Anchor) -> Unit) : View(ctx) {
 
     /** Faded while resting; a stashed Boo with news brightens so the sliver is noticed. */
     private fun restAlpha() = if (!tucked) 1f else if (stashed && count > 0) 0.9f else REST_ALPHA
-
-    /** Where the HUD grows from: his side facing the screen, at his resting spot. */
-    private fun anchor(): Anchor {
-        val x = restX() + pad.toInt()
-        return Anchor(if (onLeft) x + body.toInt() else x, params.y + (pad + body / 2).toInt(), onLeft)
-    }
 
     private fun restX(): Int {
         val hide = if (stashed) stashTuck else if (tucked) tuck else 0f
@@ -170,7 +164,7 @@ class Floater(ctx: Context, private val onTap: (Anchor) -> Unit) : View(ctx) {
 
     override fun performClick(): Boolean {
         super.performClick()
-        if (stashed) stash(false) else onTap(anchor())
+        if (stashed) stash(false) // a tap on him no longer opens the HUD (that comes from the camera hole); later he talks or roams
         return true
     }
 

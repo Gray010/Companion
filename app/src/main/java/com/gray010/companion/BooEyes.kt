@@ -4,11 +4,18 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.view.Display
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
@@ -24,6 +31,7 @@ import org.json.JSONObject
  * When: soon after an app or screen opens; while it keeps changing, at most every 15 s; while scrolling,
  * every 3 s, adding what scrolled into view. Never: password fields, anything he types, switched-off apps,
  * screen off. Kept in this app's private storage only; nothing leaves the phone.
+ * Also hosts the camera HUD: an invisible tap spot over the camera hole opens it (accessibility overlays can sit over the status bar).
  */
 class BooEyes : AccessibilityService() {
 
@@ -37,6 +45,52 @@ class BooEyes : AccessibilityService() {
     private var merge = false // the pending read came from a scroll: add to what we have
     private val gathered = LinkedHashSet<String>() // this screen's rows so far (scrolls add to it)
     private val read = Runnable { snapshot() }
+    private var hud: Hud? = null
+    private var zone: View? = null
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        hud = Hud(this)
+        placeZone()
+    }
+
+    override fun onConfigurationChanged(c: Configuration) {
+        super.onConfigurationChanged(c)
+        hud?.remove()
+        placeZone() // the hole moves with rotation; the spot only exists in portrait
+    }
+
+    /** The invisible tap spot over the camera hole. Draws nothing and runs nothing; it only waits for a tap. */
+    private fun placeZone() {
+        dropZone()
+        if (resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) return
+        val display = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY) ?: return
+        val hole = display.cutout?.boundingRectTop?.takeIf { !it.isEmpty } ?: return
+        val d = resources.displayMetrics.density
+        val w = maxOf(hole.width() + (40 * d).toInt(), (64 * d).toInt())
+        val h = maxOf(hole.bottom + (10 * d).toInt(), (40 * d).toInt())
+        val v = View(this).apply {
+            contentDescription = "Open Boo"
+            setOnClickListener { hud?.toggle(Hole(hole.centerX(), hole.centerY(), hole.width() / 2)) }
+        }
+        val p = WindowManager.LayoutParams(
+            w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSPARENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = hole.centerX() - w / 2
+            y = 0
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+        runCatching { getSystemService(WindowManager::class.java).addView(v, p) }.onSuccess { zone = v }
+    }
+
+    private fun dropZone() {
+        zone?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
+        zone = null
+    }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         val pkg = e.packageName?.toString() ?: return
@@ -71,7 +125,7 @@ class BooEyes : AccessibilityService() {
 
     override fun onInterrupt() {}
 
-    override fun onDestroy() { main.removeCallbacks(read); super.onDestroy() }
+    override fun onDestroy() { main.removeCallbacks(read); dropZone(); hud?.remove(); hud = null; super.onDestroy() }
 
     private fun snapshot() {
         val pkg = app ?: return

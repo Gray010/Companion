@@ -1,6 +1,8 @@
 package com.gray010.companion
 
+import android.Manifest
 import android.app.ActivityOptions
+import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.Notification
 import android.app.NotificationManager
@@ -13,11 +15,17 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.BatteryManager
+import android.os.Environment
 import android.os.Parcelable
+import android.os.StatFs
+import android.provider.CalendarContract
 import android.provider.Settings
 import android.service.notification.StatusBarNotification
 import android.view.View
@@ -28,6 +36,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.gray010.companion.brain.Glance
 import com.gray010.companion.brain.Glance.Section
 import com.gray010.companion.brain.Predict
+import com.gray010.companion.brain.Status
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -175,7 +184,7 @@ class Feed(private val ctx: Context, private val start: (Intent) -> Boolean, pri
         while (events.getNextEvent(e)) if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) opens += e.packageName to Instant.ofEpochMilli(e.timeStamp)
         val home = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }
         val skip = home.toSet() + ctx.packageName + "com.android.systemui" + "com.android.settings"
-        return Predict.apps(opens, ZonedDateTime.now(), skip).mapNotNull { pkg ->
+        return Predict.apps(opens, ZonedDateTime.now(), skip, top = 5).mapNotNull { pkg ->
             val launch = pm.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return@mapNotNull null
             NextApp(label(pkg), icon(pkg)) { start(launch); done() }
         }
@@ -200,6 +209,84 @@ class Feed(private val ctx: Context, private val start: (Intent) -> Boolean, pri
         done()
     }
 
+    /** Opens an app's own start screen (the HUD's Kite card). */
+    fun openApp(pkg: String) { pm.getLaunchIntentForPackage(pkg)?.let { start(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); done() } }
+
+    // ---- the camera HUD's extra rows ----
+
+    /** Only what's off right now: low battery, a hot phone, storage nearly full. Read once per open. */
+    fun warnings(): List<String> {
+        val bm = ctx.getSystemService(BatteryManager::class.java)
+        val sticky = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED), Context.RECEIVER_NOT_EXPORTED) // sticky read, nothing stays registered
+        val temp = (sticky?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10f
+        val disk = runCatching { StatFs(Environment.getDataDirectory().path) }.getOrNull()
+        return Status.warnings(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), bm.isCharging, temp, disk?.availableBytes ?: 0, disk?.totalBytes ?: 0)
+    }
+
+    /** Amazon orders still in the shade, with where each one is (deals and ads drop out). */
+    fun orders(): List<Order> = BooNotifications.instance?.updates().orEmpty()
+        .filter { it.packageName == AMAZON && it.key !in gone }
+        .sortedByDescending { it.postTime }
+        .mapNotNull { sbn ->
+            val ex = sbn.notification.extras
+            val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+            val step = Status.orderStep("$title $text") ?: return@mapNotNull null
+            Order(text.ifBlank { title }, step, time(sbn.postTime), icon(AMAZON), sbn.notification.contentIntent?.let { pi -> { send(pi) } })
+        }
+
+    /** The next reminder (overdue in the last 6 h counts) or calendar event in the next 12 h; null = nothing, so the card vanishes. */
+    fun comingUp(): Coming? {
+        val now = System.currentTimeMillis()
+        val tasks = prefs.getString("tasks", "").orEmpty().lines().filter { it.isNotBlank() }.mapNotNull { raw ->
+            val (text, due) = Glance.task(raw)
+            due?.takeIf { it in now - 6 * 3_600_000L..now + 12 * 3_600_000L }?.let { d ->
+                Coming(text, time(d), "Reminder · " + Status.inWords(d, now), d, { snoozeTask(raw) }, { finishTask(raw) })
+            }
+        }
+        return (tasks + events(now)).minByOrNull { it.at }
+    }
+
+    private fun events(now: Long): List<Coming> {
+        if (ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return emptyList()
+        val out = mutableListOf<Coming>()
+        val cols = arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY)
+        runCatching {
+            CalendarContract.Instances.query(ctx.contentResolver, cols, now, now + 12 * 3_600_000L)?.use { c ->
+                while (c.moveToNext()) {
+                    val begin = c.getLong(2)
+                    val key = "hideEvent:${c.getLong(0)}:$begin"
+                    if (c.getInt(4) == 1 || begin < now || prefs.getLong(key, 0) > now) continue
+                    val end = c.getLong(3)
+                    out += Coming(c.getString(1) ?: "Event", time(begin), "Calendar · " + Status.inWords(begin, now), begin,
+                        { prefs.edit().putLong(key, now + 10 * 60_000L).apply() }, { prefs.edit().putLong(key, end).apply() })
+                }
+            }
+        }
+        return out
+    }
+
+    private fun snoozeTask(raw: String) {
+        val (text, due) = Glance.task(raw)
+        val at = Status.snoozed(due ?: return, System.currentTimeMillis())
+        // shortcut: reminders saved before alarm ids were stored can't have their first alarm cancelled, so a snooze before it's due may ring twice.
+        val id = Glance.taskId(raw) ?: (at % Int.MAX_VALUE).toInt()
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        am.cancel(Alarms.reminder(ctx, id, text))
+        if (am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, Alarms.reminder(ctx, id, text))
+        replaceTask(raw, "$text\t$at\t$id")
+    }
+
+    private fun finishTask(raw: String) {
+        Glance.taskId(raw)?.let { ctx.getSystemService(AlarmManager::class.java).cancel(Alarms.reminder(ctx, it, Glance.task(raw).first)) }
+        replaceTask(raw, null)
+    }
+
+    private fun replaceTask(raw: String, with: String?) {
+        val lines = prefs.getString("tasks", "").orEmpty().lines().filter { it.isNotBlank() }.mapNotNull { if (it == raw) with else it }
+        prefs.edit().putString("tasks", lines.joinToString("\n")).apply()
+    }
+
     fun hasWidget(pkg: String) = widgets.installedProviders.any { it.provider.packageName == pkg }
 
     // ---- helpers ----
@@ -217,10 +304,13 @@ class Feed(private val ctx: Context, private val start: (Intent) -> Boolean, pri
 
     private val icons = HashMap<String, ImageBitmap?>()
     private fun icon(pkg: String) = icons.getOrPut(pkg) {
-        runCatching { pm.getApplicationIcon(pkg) }.getOrNull()?.toBitmap((32 * ctx.resources.displayMetrics.density).toInt())?.asImageBitmap()
+        runCatching { pm.getApplicationIcon(pkg) }.getOrNull()?.toBitmap((56 * ctx.resources.displayMetrics.density).toInt())?.asImageBitmap() // big enough for the HUD's full-size app icons
     }
 
-    companion object { const val KITE = Seen.KITE }
+    companion object {
+        const val KITE = Seen.KITE
+        const val AMAZON = "in.amazon.mShop.android.shopping"
+    }
 }
 
 private fun Drawable.toBitmap(px: Int): Bitmap {

@@ -41,7 +41,15 @@ Rules that apply to every phase: no INTERNET permission (CI enforces it), batter
 - **Verify:** `./gradlew test` passes; report how many of the ~50 commands rules handle alone.
 - **Guard:** No model loaded for anything rules can handle.
 
-## Phase 6: Pet + catch-up (6a ✅ 2026-11-26; 6b floater + sheet (mockup C) ✅ merged 2026-11-27, phone test ongoing; mockups D (open from Boo, resting floater, empty B) ✅ done; resting floater ✅ built 2026-11-28, open-from-Boo + empty B build later; "Up next" apps (Usage access) ✅ built 2026-11-28; mockups E (floater message box) + F (roaming, parcel carry, fan-out, quick replies, thought bubble, night) ✅ approved 2026-11-28, build later; energy modes (home Wi-Fi vs outside/Power saving) decided; 6c widget skipped; 6d side key + assistant later; 6e app screen + HUD out of the floater + edge tuck + swipe/expand notifications ✅ built 2026-11-30, phone test next)
+## Phase 6: Pet + catch-up (6a ✅ 2026-11-26; 6b floater + sheet (mockup C) ✅ merged 2026-11-27, phone test ongoing; mockups D (open from Boo, resting floater, empty B) ✅ done; resting floater ✅ built 2026-11-28, open-from-Boo + empty B build later; "Up next" apps (Usage access) ✅ built 2026-11-28; mockups E (floater message box) + F (roaming, parcel carry, fan-out, quick replies, thought bubble, night) ✅ approved 2026-11-28, build later; energy modes (home Wi-Fi vs outside/Power saving) decided; 6c widget skipped; 6d side key + assistant later; 6e app screen + HUD out of the floater + edge tuck + swipe/expand notifications ✅ built 2026-11-30, phone test next; 6f camera HUD ✅ built 2026-11-30, phone test next)
+
+### 6f Camera HUD (mockup G, his setup in docs/mockups/G-setup.json)
+1. Tap zone: BooEyes puts an invisible accessibility-overlay spot over the camera hole (portrait only, from `Display.getCutout()`); draws and runs nothing until tapped.
+2. HUD out of the camera: `Hud.kt` is now an accessibility overlay hosted by BooEyes; outline grows from the hole into the card (240 ms), app behind dims 20%, tap outside or Back closes, no auto-close, max 70% of the screen.
+3. Layout: warnings (battery ≤15% not charging, ≥43°C, storage <5% or <3 GB; `brain/Status.kt`), Boo's line (`Glance.line`), Messages + Coming up swipe cards (fit content, vanish when empty), Kite + Orders rows that open, Up next (5 big icons) + command bar pinned.
+4. Data: Orders = Amazon notification status by word list (`Status.orderStep`, LiveBridge idea); Coming up = next reminder (overdue up to 6 h) or calendar event in 12 h, Snooze 10 min / Done (reminders now store their alarm id so both cancel the old alarm).
+5. Floater: tapping him no longer opens the HUD (option B); he stays for roaming/talking later.
+6. Phone test: see docs/test-camera-hud.md.
 **How this serves the primary goal:** This is the thing he looks at: the pet and the catch-up screen.
 
 - **What:** Ask first: pet's name, look, character (not discussed yet). Then: pet screen (own UI, not One UI), home-screen pet widget, floating bubble, unlock glance (predicted apps from UsageStats, hosted widgets, notification-derived info, forgotten tasks). Personality that reacts to his day and grows; no needs, guilt or dying.

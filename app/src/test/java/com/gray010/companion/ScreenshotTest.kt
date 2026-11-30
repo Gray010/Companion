@@ -91,7 +91,7 @@ class ScreenshotTest {
                     .border(1.dp, SheetEdge, SheetShape).background(SheetBg, SheetShape),
             ) { CatchUp(state, tab, {}, reply, "Boo", CatchUpActions()) }
             AndroidView(
-                factory = { Floater(it) {}.apply { this.count = count } },
+                factory = { Floater(it).apply { this.count = count } },
                 modifier = Modifier.offset(x = (412 - 54 - 12).dp, y = (180 - 12).dp).size(84.dp),
             )
         }
@@ -136,7 +136,7 @@ class ScreenshotTest {
                         .border(1.dp, SheetEdge, RoundedCornerShape(22.dp)).background(SheetBg, RoundedCornerShape(22.dp)),
                 ) { CatchUp(state, Tab.All, {}, null, "Boo", CatchUpActions(), handle = false, expand = {}) }
                 AndroidView(
-                    factory = { Floater(it) {}.apply { this.count = 9 } },
+                    factory = { Floater(it).apply { this.count = 9 } },
                     modifier = Modifier.offset(x = (412 - 54 - 12).dp, y = (180 - 12).dp).size(84.dp),
                 )
             }
@@ -144,6 +144,35 @@ class ScreenshotTest {
         compose.onNodeWithText("Mom").performClick()
         compose.onRoot().captureRoboImage("build/screens/hud.png")
     }
+
+    /** The camera HUD with his setup (docs/mockups/G-setup.json), to lay next to the G mockup. */
+    private fun cameraState(busy: Boolean): HudState {
+        val am = tile(0xFFE08600.toInt(), "a")
+        val apps = listOf(kiteIcon to "Kite", wa to "WhatsApp", tile(0xFFD32F2F.toInt(), "▶") to "YouTube", am to "Amazon", tg to "Telegram").map { (i, l) -> NextApp(l, i) {} }
+        val msgs = if (busy) comp.groups[0].lines.map { Line(it.key, it.icon, it.title, it.text, it.count, it.time, dismiss = {}) } else emptyList()
+        return HudState(
+            warnings = if (busy) listOf("Battery 14%. Charge soon, or I'll go quiet.") else emptyList(),
+            line = if (busy) "Since 2:10 pm: Tutors group and 2 others, 9 things. Kite's green." else "All quiet. Go touch grass. Kite's green.",
+            messages = msgs,
+            coming = Coming("Call the lab", "5:00 pm", "Reminder · in 48 min", 0, {}, {}),
+            kite = comp.kite,
+            orders = if (busy) listOf(Order("Ultrasound gel, 5 L", com.gray010.companion.brain.Status.Step.Out, "3:20 pm", am, {})) else emptyList(),
+            next = apps,
+        )
+    }
+
+    private fun cameraShot(name: String, busy: Boolean) = shot(name) {
+        Box(Modifier.fillMaxSize().background(Color(0xFFECEFF3))) {
+            Box(Modifier.fillMaxSize().background(Color(0x33000000)))
+            Box(Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp).fillMaxWidth().height(640.dp)) {
+                Column { CameraHud(cameraState(busy), "Boo", null, CatchUpActions(), {}, {}) }
+            }
+        }
+    }
+
+    @Test fun cameraHudBusy() = cameraShot("g-hud-busy", busy = true)
+
+    @Test fun cameraHudQuiet() = cameraShot("g-hud-quiet", busy = false)
 
     @Test fun allQuiet() = shot("c-quiet") { Frame(CatchUpState(null, null, emptyList(), emptyList(), false), count = 0) }
 }

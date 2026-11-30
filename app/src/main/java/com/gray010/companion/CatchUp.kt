@@ -125,6 +125,12 @@ class Kite(val figure: String, val up: Boolean, val updated: String)
 /** An app he's likely to open now (from Usage access). */
 class NextApp(val label: String, val icon: ImageBitmap?, val open: () -> Unit)
 
+/** An Amazon order and where it is, read off its notification. */
+class Order(val text: String, val step: com.gray010.companion.brain.Status.Step, val time: String, val icon: ImageBitmap?, val open: (() -> Unit)?)
+
+/** The next reminder or calendar event. [at] = epoch millis, for picking the soonest. */
+class Coming(val title: String, val time: String, val sub: String, val at: Long, val snooze: () -> Unit, val done: () -> Unit)
+
 /** A permission Boo still needs, shown as a row at the top (the app has no separate setup screen). */
 class Setup(val title: String, val text: String, val isBoo: Boolean, val icon: ImageBitmap? = null, val fix: () -> Unit)
 
@@ -205,7 +211,7 @@ private fun Header(state: CatchUpState, booName: String, clear: () -> Unit, expa
 
 /** Boo himself, whole: no crop, no frame. */
 @Composable
-private fun Face(size: androidx.compose.ui.unit.Dp) {
+internal fun Face(size: androidx.compose.ui.unit.Dp) {
     Image(painterResource(R.drawable.boo_peek), contentDescription = null, modifier = Modifier.size(size))
 }
 
@@ -330,25 +336,25 @@ private fun Item(onClick: (() -> Unit)?, label: String?, divider: Boolean = true
 /** Tap = expand (whole text + Open), swipe either way = dismiss, like the notification shade. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LineRow(l: Line) {
+internal fun LineRow(l: Line, bg: Color = SheetBg, rule: Color = Divider, back: Color = CardBg) {
     val dismiss = l.dismiss
-    if (dismiss == null) { LineBody(l); return }
+    if (dismiss == null) { LineBody(l, bg, rule); return }
     val swipe = rememberSwipeToDismissBoxState(confirmValueChange = { v -> if (v != SwipeToDismissBoxValue.Settled) dismiss(); true })
     SwipeToDismissBox(
         swipe,
         backgroundContent = {
-            Box(Modifier.fillMaxSize().background(CardBg).padding(horizontal = 20.dp), contentAlignment = if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart) {
+            Box(Modifier.fillMaxSize().background(back).padding(horizontal = 20.dp), contentAlignment = if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart) {
                 Text("Cleared", style = Meta)
             }
         },
         modifier = Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Dismiss") { dismiss(); true }) },
-    ) { LineBody(l) }
+    ) { LineBody(l, bg, rule) }
 }
 
 @Composable
-private fun LineBody(l: Line) {
+private fun LineBody(l: Line, bg: Color, rule: Color) {
     var open by remember(l.key) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().background(SheetBg).animateContentSize()) {
+    Column(Modifier.fillMaxWidth().background(bg).animateContentSize()) {
         Item({ open = !open }, if (open) "Collapse" else "Expand", divider = false) {
             Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp))) {
                 if (l.icon != null) Image(l.icon, contentDescription = null, modifier = Modifier.size(32.dp))
@@ -367,7 +373,7 @@ private fun LineBody(l: Line) {
                 contentAlignment = Alignment.Center,
             ) { Text("Open", style = Button) }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Divider))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(rule))
     }
 }
 
@@ -407,10 +413,14 @@ private fun Note(text: String) = Text(text, style = RowText, modifier = Modifier
 // ---- talking to Boo (rules brain now; confirm card before anything runs) ----
 
 @Composable
-private fun Ask(booName: String, reply: Reply?, actions: CatchUpActions) {
+internal fun Ask(
+    booName: String, reply: Reply?, actions: CatchUpActions,
+    bg: Color = SheetBg, fill: Color = SegBg, edge: Color = SegEdge, radius: androidx.compose.ui.unit.Dp = 12.dp, top: Boolean = true,
+    hint: String = "Tell $booName…", accent: Color = Accent,
+) {
     var input by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxWidth().background(SheetBg)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Divider))
+    Column(Modifier.fillMaxWidth().background(bg)) {
+        if (top) Box(Modifier.fillMaxWidth().height(1.dp).background(Divider))
         if (reply != null && reply.confirm.isNotEmpty()) {
             Confirm(reply, actions)
         } else {
@@ -420,16 +430,16 @@ private fun Ask(booName: String, reply: Reply?, actions: CatchUpActions) {
                 onValueChange = { input = it },
                 singleLine = true,
                 textStyle = type(14.sp, 400),
-                cursorBrush = SolidColor(Accent),
+                cursorBrush = SolidColor(accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { if (input.isNotBlank()) { actions.send(input.trim()); input = "" } }),
                 modifier = Modifier.padding(16.dp, 12.dp).fillMaxWidth().semantics { contentDescription = "Tell $booName" },
                 decorationBox = { field ->
                     Box(
-                        Modifier.fillMaxWidth().height(48.dp).border(1.dp, SegEdge, RoundedCornerShape(12.dp)).background(SegBg, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp),
+                        Modifier.fillMaxWidth().height(48.dp).border(1.dp, edge, RoundedCornerShape(radius)).background(fill, RoundedCornerShape(radius)).padding(horizontal = 14.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        if (input.isEmpty()) Text("Tell $booName…", style = type(14.sp, 400, Muted))
+                        if (input.isEmpty()) Text(hint, style = type(14.sp, 400, Muted))
                         field()
                     }
                 },

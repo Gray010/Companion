@@ -21,8 +21,11 @@ object Glance {
         return if (taskDueSoon) listOf(Section.Tasks) + base else base + Section.Tasks
     }
 
-    /** A stored task line: "text" or "text<TAB>due epoch millis" (reminders). */
-    fun task(line: String): Pair<String, Long?> = line.substringBefore('\t') to line.substringAfter('\t', "").toLongOrNull()
+    /** A stored task line: "text", or for reminders "text<TAB>due epoch millis" (newer ones add "<TAB>alarm id"). */
+    fun task(line: String): Pair<String, Long?> = line.split('\t').let { it[0] to it.getOrNull(1)?.toLongOrNull() }
+
+    /** The reminder's alarm id, so a snooze or Done can cancel the alarm already set. */
+    fun taskId(line: String): Int? = line.split('\t').getOrNull(2)?.toIntOrNull()
 
     fun dueSoon(due: Long?, nowMillis: Long) = due != null && due - nowMillis <= 60 * 60_000L
 
