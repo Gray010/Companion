@@ -53,7 +53,10 @@ button{background:none;border:0;cursor:pointer}
 .anim-fade .hud{opacity:0;transform:scale(.96)}
 .anim-fade.open .hud{opacity:1;transform:none}
 .open .hud{pointer-events:auto}
-.hud .in{max-height:var(--hh,780px);overflow-y:auto;padding:30px 0 12px;scrollbar-width:none;zoom:var(--ts,1)}
+.hud{display:flex;flex-direction:column;max-height:var(--hh,780px)}
+.hud .in{flex:1 1 auto;min-height:0;overflow-y:auto;padding:30px 0 12px;scrollbar-width:none;zoom:var(--ts,1)}
+.hud .pin{flex:none;zoom:var(--ts,1);border-top:1px solid var(--hline);padding:4px 0 10px;background:var(--hbg)}
+.hud .pin:empty{display:none}
 .hud .in::-webkit-scrollbar{display:none}
 .hud .cam{position:absolute;top:7px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#000;box-shadow:0 0 0 2px #151A21}
 @media (prefers-reduced-motion:reduce){.hud,.scrim{transition:none!important}.ripple.go{animation:none}}
@@ -85,14 +88,18 @@ button{background:none;border:0;cursor:pointer}
 .strip::-webkit-scrollbar{display:none}
 .strip.drag{cursor:grabbing;scroll-snap-type:none}
 .stack{display:flex;flex-direction:column;gap:10px;padding:10px 14px 4px}
-.card{flex:0 0 var(--cw,312px);min-height:var(--ch,300px);scroll-snap-align:start;border-radius:var(--cr,24px);padding:16px;display:flex;flex-direction:column;position:relative;
+.card{flex:0 0 var(--cw,312px);height:var(--ch,300px);scroll-snap-align:start;border-radius:var(--cr,24px);padding:max(10px,calc(var(--cw,312px) / 20));display:flex;flex-direction:column;position:relative;
   background:var(--tbg);color:var(--tink);transition:min-height .25s,height .25s}
-.stack .card,.growbox .card{flex:none;min-height:0}
+.strip .card{width:var(--cw,312px);min-width:0;overflow:hidden}
+.stack .card,.growbox .card{flex:none;height:auto}
+.tinyc .strip .card .foot,.tinyc .strip .card .sub,.tinyc .strip .card .grab{display:none}
+.tinyc .strip .card h3{font-size:15px}
 .card .grab{width:30px;height:4px;border-radius:2px;background:currentColor;opacity:.18;margin:-8px auto 10px}
 .card h3{margin:0;font-family:var(--hd);font-weight:700;font-size:18px;display:flex;align-items:center;gap:8px;padding-right:30px}
 .card h3 .n{font:600 12px var(--body);background:var(--tchip);padding:2px 8px;border-radius:10px}
 .card .sub{font-size:12px;font-weight:500;color:var(--tmut);margin-top:2px}
-.card .body{flex:1;margin-top:12px}
+.card .body{flex:1;min-height:0;margin-top:10px;overflow-y:auto;scrollbar-width:none}
+.card .body::-webkit-scrollbar{display:none}
 .card .foot{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:13px;color:var(--tmut);padding-top:10px;margin-top:10px;border-top:1px solid var(--tline)}
 .card .foot b{color:var(--tink)}
 .card .t span,.card .t small,.card .w{color:var(--tmut)}
@@ -179,7 +186,7 @@ textarea{width:100%;min-height:90px;background:#0B0F14;border:1px solid var(--li
       <div class="ripple" id="ripple"></div>
       <button class="zone" id="zone" aria-label="Open Boo (tap the camera)"></button>
       <div class="scrim" id="scrim"></div>
-      <div class="hud" id="hud" role="dialog" aria-label="Boo HUD"><div class="cam"></div><div class="in" id="hin"></div></div>
+      <div class="hud" id="hud" role="dialog" aria-label="Boo HUD"><div class="cam"></div><div class="in" id="hin"></div><div class="pin" id="hpin"></div></div>
     </div>
   </div>
 
@@ -230,23 +237,16 @@ const BGS={black:{bg:'#07090C',line:'#1A2029',chip:'#161C24',hi:'#E8EDF4',hm:'#9
 const FONTS={inter:['Inter,system-ui,sans-serif','"Space Grotesk",Inter,sans-serif'],grotesk:['"Space Grotesk",Inter,sans-serif','"Space Grotesk",Inter,sans-serif'],round:['Nunito,Inter,sans-serif','Nunito,Inter,sans-serif']};
 
 const NAMES={boo:"Boo's line",warn:'Warnings',next:'Coming up',msg:'Messages',kite:'Kite',ord:'Orders',day:'Today',apps:'Up next',now:'Running now',tog:'Quick toggles + command box'};
-const DEF={
-  mix:'split',
-  secs:[
-    {k:'boo',on:true,style:'slim',tint:'sky'},{k:'warn',on:true,style:'slim',tint:'sand'},{k:'next',on:true,style:'slim',tint:'lilac'},
-    {k:'msg',on:true,style:'slim',tint:'sky'},{k:'kite',on:true,style:'card',tint:'mint'},{k:'ord',on:true,style:'card',tint:'sand'},
-    {k:'day',on:false,style:'card',tint:'lilac'},{k:'apps',on:false,style:'card',tint:'peach'},{k:'now',on:false,style:'slim',tint:'slate'},{k:'tog',on:false,style:'slim',tint:'slate'}],
-  width:'full',height:85,radius:30,density:'comfy',textSize:100,dividers:true,headers:true,
-  cardWidth:312,cardHeight:300,cardRadius:24,cardTone:'pastel',cardLayout:'swipe',dots:true,
-  bg:'black',accent:'sky',font:'inter',
-  anim:'grow',speed:300,dim:45,autoClose:'never',
-  mood:'busy',zone:false
-};
+// defaults = his saved setup (docs/mockups/G-setup.json)
+const DEF={"mix":"custom","secs":[{"k":"warn","on":true,"style":"slim","tint":"sand"},{"k":"now","on":false,"style":"card","tint":"slate"},{"k":"boo","on":true,"style":"slim","tint":"mint"},{"k":"msg","on":true,"style":"card","tint":"mint"},{"k":"next","on":true,"style":"card","tint":"slate"},{"k":"day","on":false,"style":"card","tint":"lilac"},{"k":"kite","on":true,"style":"grow","tint":"mint"},{"k":"ord","on":true,"style":"grow","tint":"sand"},{"k":"apps","on":true,"style":"slim","tint":"peach"},{"k":"tog","on":true,"style":"slim","tint":"slate"}],
+  "width":"full","height":55,"radius":42,"density":"comfy","textSize":90,"dividers":true,"headers":false,"cardWidth":272,"cardHeight":190,"cardRadius":16,"cardTone":"deep","cardLayout":"swipe","dots":true,"bg":"black","accent":"mint","font":"inter","anim":"grow","speed":240,"dim":20,"autoClose":"15","mood":"busy","zone":false,"pin":true,"notes":""};
 const MIX={split:{l:'Split',h:'Status + Messages as slim rows, Kite + Orders as swipe cards.'},grow:{l:'Rows that grow',h:'Everything starts as a slim row. Tap a row to open its card in place.'},
   peek:{l:'Peek strip',h:'Slim status, then a card strip. Cards show one line until you swipe to them.'},cards:{l:'All cards',h:'Everything is a card.'},slim:{l:'All slim',h:'Everything is a slim row, no cards.'},custom:{l:'Custom',h:'You set each section yourself below.'}};
 
 let C; try{C=JSON.parse(localStorage.getItem('booHud3'))}catch(e){}
 if(!C||!C.secs) C=JSON.parse(JSON.stringify(DEF));
+if(C.pin===undefined) C.pin=true;
+C.cardHeight=Math.max(90,C.cardHeight); C.cardWidth=Math.max(140,C.cardWidth);
 const save=()=>{try{localStorage.setItem('booHud3',JSON.stringify(C))}catch(e){}};
 const grown=new Set(); let peekIdx=0;
 
@@ -330,8 +330,11 @@ function render(){
   v.setProperty('--sp',C.speed+'ms'); v.setProperty('--dim',C.dim/100);
   phone.classList.remove('anim-grow','anim-drop','anim-fade'); phone.classList.add('anim-'+C.anim);
   $('#zone').classList.toggle('show',C.zone);
+  phone.classList.toggle('tinyc',C.cardHeight<170||C.cardWidth<200); // small cards drop the subtitle + footer instead of clipping them
 
-  const vis=C.secs.filter(s=>s.on&&!S[s.k].hide());
+  const PINK=['apps','tog'], pinned=s=>C.pin&&PINK.includes(s.k);
+  const all=C.secs.filter(s=>s.on&&!S[s.k].hide()), vis=all.filter(s=>!pinned(s));
+  $('#hpin').innerHTML=all.filter(pinned).map(s=>`<div class="slim">${S[s.k].slim()}</div>`).join('');
   let html='', run=[];
   const flush=()=>{ if(!run.length)return;
     const strip=C.cardLayout==='swipe'&&run.length>1;
@@ -424,10 +427,11 @@ function buildControls(){
   range(sh,'Text size','textSize',85,125,5,'%');
   toggle(sh,'Lines between rows','dividers');
   toggle(sh,'Small headers ("MESSAGES · 9")','headers');
+  toggle(sh,'Pin Up next + command bar at the bottom','pin');
   const ca=$('#gCards');ca.innerHTML='';
   segF(ca,'Several cards in a row',{swipe:'Swipe sideways',stack:'Stack down'},'cardLayout');
-  range(ca,'Card width','cardWidth',240,368,8,'px');
-  range(ca,'Card min height','cardHeight',160,380,10,'px');
+  range(ca,'Card width','cardWidth',140,368,4,'px');
+  range(ca,'Card height (extra content scrolls inside)','cardHeight',90,380,5,'px');
   range(ca,'Card roundness','cardRadius',8,36,2,'px');
   segF(ca,'Card colour',{pastel:'Pastel',deep:'Deep (dark)'},'cardTone');
   toggle(ca,'Swipe dots','dots');
@@ -450,8 +454,8 @@ function summary(){
   const on=C.secs.filter(s=>s.on).map(s=>`${NAMES[s.k]} (${{slim:'slim',card:'card',grow:'grows'}[s.style]}, ${s.tint})`);
   const off=C.secs.filter(s=>!s.on).map(s=>NAMES[s.k]);
   return [`BOO HUD SETUP`,`Mix: ${MIX[C.mix].l}`,`Sections in order: ${on.join(' > ')||'none'}`,`Off: ${off.join(', ')||'none'}`,
-   `HUD: width ${C.width}, max height ${C.height}%, corners ${C.radius}px, spacing ${C.density}, text ${C.textSize}%, dividers ${C.dividers?'on':'off'}, headers ${C.headers?'on':'off'}`,
-   `Cards: ${C.cardLayout==='swipe'?'swipe sideways':'stacked'}, ${C.cardWidth}px wide, min ${C.cardHeight}px tall, corners ${C.cardRadius}px, ${C.cardTone}, dots ${C.dots?'on':'off'}`,
+   `HUD: width ${C.width}, max height ${C.height}%, corners ${C.radius}px, spacing ${C.density}, text ${C.textSize}%, dividers ${C.dividers?'on':'off'}, headers ${C.headers?'on':'off'}, bottom bar pinned ${C.pin?'yes':'no'}`,
+   `Cards: ${C.cardLayout==='swipe'?'swipe sideways':'stacked'}, ${C.cardWidth}px wide, ${C.cardHeight}px tall, corners ${C.cardRadius}px, ${C.cardTone}, dots ${C.dots?'on':'off'}`,
    `Look: background ${C.bg}, accent ${C.accent}, font ${C.font}`,
    `Motion: ${C.anim}, ${C.speed} ms, dim ${C.dim}%, auto-close ${C.autoClose}`,
    `Notes: ${($('#notes').value||'').trim()||'none'}`,
