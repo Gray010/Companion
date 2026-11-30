@@ -57,9 +57,9 @@ class Floater(ctx: Context, private val onTap: (Anchor) -> Unit) : View(ctx) {
     ).apply { gravity = Gravity.TOP or Gravity.START }
 
     private val face = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val badge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5AB4F0.toInt() }
+    private val badge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0A84FF.toInt() }
     private val badgeText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF04121C.toInt()
+        color = 0xFFFFFFFF.toInt()
         textSize = 12 * resources.displayMetrics.scaledDensity
         textAlign = Paint.Align.CENTER
         typeface = resources.getFont(R.font.inter)
