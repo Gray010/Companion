@@ -9,7 +9,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -45,8 +45,8 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.gray010.companion.brain.Rules
 import kotlinx.coroutines.delay
 
-/** Where Boo sits: the x of his side facing the screen, the y of his middle (screen px), and which edge he's on. */
-class Anchor(val edgeX: Int, val y: Int, val left: Boolean)
+/** Where the card grows from: the island's centre x and bottom y (screen px). */
+class Anchor(val x: Int, val y: Int)
 
 /**
  * The HUD: a small catch-up card that grows out of Boo over whatever app is open, and shrinks back into him.
@@ -58,7 +58,7 @@ class Hud(private val ctx: Context) {
     private val wm = ctx.getSystemService(WindowManager::class.java)
     private val prefs = ctx.getSharedPreferences("boo", Context.MODE_PRIVATE)
     private var root: FrameLayout? = null
-    private var owner: Owner? = null
+    private var owner: OverlayOwner? = null
     private var closing by mutableStateOf(false)
 
     val isOpen get() = root != null
@@ -80,7 +80,7 @@ class Hud(private val ctx: Context) {
         val actions = Actions(ctx.applicationContext)
         feed.refreshNext()
         val name = prefs.getString("name", "Boo") ?: "Boo"
-        val o = Owner().also { owner = it }
+        val o = OverlayOwner().also { owner = it }
         val view = ComposeView(ctx).apply {
             setContent {
                 var state by remember { mutableStateOf(feed.load()) }
@@ -147,10 +147,12 @@ class Hud(private val ctx: Context) {
     private fun Frame(a: Anchor, close: () -> Unit, gone: () -> Unit, content: @Composable () -> Unit) {
         val grow = remember { Animatable(0f) }
         LaunchedEffect(closing) {
-            if (closing) { grow.animateTo(0f, tween(160)); gone() } else grow.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 600f))
+            // Springs both ways, from wherever it is now, so a quick re-tap reverses it mid-flight instead of jumping.
+            if (closing) { grow.animateTo(0f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)); gone() }
+            else grow.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
         }
         val top = WindowInsets.systemBars.getTop(LocalDensity.current)
-        val shape = RoundedCornerShape(22.dp)
+        val shape = RoundedCornerShape(28.dp)
         Layout(
             content = {
                 Box(
@@ -167,28 +169,29 @@ class Hud(private val ctx: Context) {
             val w = minOf(340.dp.roundToPx(), c.maxWidth - 2 * margin)
             val h = minOf((c.maxHeight * 0.6f).toInt(), c.maxHeight - top - 2 * margin)
             val card = m[0].measure(Constraints(minWidth = w, maxWidth = w, maxHeight = h.coerceAtLeast(0)))
-            val x = (if (a.left) a.edgeX + gap else a.edgeX - gap - w).coerceIn(margin, (c.maxWidth - w - margin).coerceAtLeast(margin))
-            val y = (a.y - 40.dp.roundToPx()).coerceIn(top + margin, (c.maxHeight - card.height - margin).coerceAtLeast(top + margin))
-            val origin = TransformOrigin((a.edgeX - x).toFloat() / card.width, (a.y - y).toFloat() / card.height.coerceAtLeast(1))
+            // Centred on the island and hanging just below it, like the Dynamic Island opening downward.
+            val x = (a.x - w / 2).coerceIn(margin, (c.maxWidth - w - margin).coerceAtLeast(margin))
+            val y = (a.y + gap).coerceAtMost((c.maxHeight - card.height - margin).coerceAtLeast(margin))
+            val origin = TransformOrigin((a.x - x).toFloat() / card.width, 0f)
             layout(c.maxWidth, c.maxHeight) {
                 card.placeWithLayer(x, y) {
                     val t = grow.value
-                    scaleX = 0.15f + 0.85f * t
-                    scaleY = 0.15f + 0.85f * t
+                    scaleX = 0.3f + 0.7f * t // wider than tall at first: it opens out of the pill
+                    scaleY = 0.1f + 0.9f * t
                     alpha = t.coerceIn(0f, 1f)
                     transformOrigin = origin
                 }
             }
         }
     }
+}
 
-    /** A window outside an activity has no lifecycle of its own; Compose needs one (and saved state) to run. */
-    private class Owner : LifecycleOwner, SavedStateRegistryOwner {
-        private val life = LifecycleRegistry(this)
-        private val saved = SavedStateRegistryController.create(this)
-        override val lifecycle: Lifecycle get() = life
-        override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
-        fun start() { saved.performRestore(null); life.currentState = Lifecycle.State.RESUMED }
-        fun destroy() { life.currentState = Lifecycle.State.DESTROYED }
-    }
+/** A window outside an activity has no lifecycle of its own; Compose needs one (and saved state) to run. Shared by the HUD and the island. */
+internal class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
+    private val life = LifecycleRegistry(this)
+    private val saved = SavedStateRegistryController.create(this)
+    override val lifecycle: Lifecycle get() = life
+    override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
+    fun start() { saved.performRestore(null); life.currentState = Lifecycle.State.RESUMED }
+    fun destroy() { life.currentState = Lifecycle.State.DESTROYED }
 }

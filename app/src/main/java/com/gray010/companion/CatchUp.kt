@@ -114,7 +114,7 @@ internal val RowTitle = type(16.sp, 500)
 internal val RowText = type(14.sp, 400, Muted)
 internal val Meta = type(13.sp, 500, Muted, nums = true)
 internal val Label = type(13.sp, 600, Muted).copy(letterSpacing = 0.02.em)
-private val Seg = type(14.sp, 600, Muted)
+private val Seg = type(13.sp, 600, Muted)
 internal val Button = type(15.sp, 600, OnAccent)
 
 // ---- what the sheet shows ----
@@ -202,12 +202,13 @@ fun CatchUp(
 @Composable
 private fun Header(state: CatchUpState, booName: String, clear: () -> Unit, expand: (() -> Unit)?) {
     Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Face(44.dp)
-        Spacer(Modifier.width(12.dp))
+        val compact = expand != null // the HUD card is 340dp wide: smaller title so the buttons fit beside it
+        Face(if (compact) 34.dp else 44.dp)
+        Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Catch-up", style = LargeTitle, modifier = Modifier.semantics { heading() })
+            Text("Catch-up", style = if (compact) type(20.sp, 700) else LargeTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
             val count = when (state.items) { 0 -> "Nothing new"; 1 -> "1 item"; else -> "${state.items} items" }
-            Text(listOfNotNull(state.since?.let { "Since $it" }, count).joinToString(" · "), style = Sub)
+            Text(listOfNotNull(state.since?.let { "Since $it" }, count).joinToString(" · "), style = Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (state.items > 0) {
             Box(
@@ -250,7 +251,7 @@ private fun Tabs(tab: Tab, onTab: (Tab) -> Unit) {
                 Box(
                     Modifier.weight(1f).height(36.dp).selectable(on, role = Role.Tab) { onTab(t) },
                     contentAlignment = Alignment.Center,
-                ) { Text(t.label, style = if (on) Seg.copy(color = Fg) else Seg) }
+                ) { Text(t.label, style = if (on) Seg.copy(color = Fg) else Seg, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
             }
         }
     }
@@ -439,8 +440,8 @@ private fun SetupRow(s: Setup) = Item(s.fix, "Allow") {
         Icon(Icons.Rounded.Notifications, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
     }
     Column(Modifier.weight(1f)) {
-        Text(s.title, style = RowTitle)
-        Text(s.text, style = RowText)
+        Text(s.title, style = RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(s.text, style = RowText, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
     Text("Allow", style = Meta.copy(color = Accent))
 }

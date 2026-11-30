@@ -33,7 +33,14 @@ class BooNotifications : NotificationListenerService() {
         floater = null
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) { if (counts(sbn)) floater?.count = waiting() }
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (!counts(sbn)) return
+        floater?.count = waiting()
+        // The island peeks with the sender; short summaries come from the model later (training round 2).
+        val who = sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            ?: runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault("")
+        if (who.isNotBlank()) floater?.say(who)
+    }
     override fun onNotificationRemoved(sbn: StatusBarNotification) { if (counts(sbn)) floater?.count = waiting() }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
