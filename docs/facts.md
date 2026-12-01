@@ -28,6 +28,13 @@ Model and Colab facts live in CLAUDE.md section "Decisions added after handoff #
 | Gemma 4 family vision: object detection, document/PDF parsing, screen and UI understanding, charts, OCR (multilingual), handwriting, pointing; variable image sizes. Audio (E2B/E4B only): speech recognition + speech-to-translated-text. E2B-specific scores not found | Gemma 4 model card via [HF copy](https://huggingface.co/soniqo/Gemma-4-E2B-LiteRT-LM) | 2026-11-29 |
 | LiteRT-LM loads vision/audio encoders on demand; web build is text-only; not confirmed yet that the Kotlin API takes image/audio input for E2B (check LiteRT-LM docs before building) | [LiteRT-LM blog](https://developers.googleblog.com/blazing-fast-on-device-genai-with-litert-lm/), [model card copy](https://huggingface.co/huggingworld/gemma-4-E2B-it-litert-lm) | 2026-11-29 |
 
+## Free GPU (Colab alternatives)
+| Fact | Source | Checked |
+|---|---|---|
+| Kaggle: about 30 GPU-hours/week (floats, no official number), 2x T4 16 GB (P100 reportedly retired 2026-09-15, unconfirmed), 12 h max per GPU session, 9 h TPU; quota counts wall-clock time, idle burns it. System RAM: no current official figure | [gpuperhour](https://gpuperhour.com/blog/free-cloud-gpus-and-credits), [resourify](https://resourify.com/resources/kaggle), [awesome-free-compute](https://amitpandeytiktok.github.io/awesome-free-compute-2026/compute.html) | 2026-12-01 |
+| Lightning AI: free plan reported as 15 credits/month (~22 h T4); a 2026-09-21 report says it became a one-time grant. T4 $0.19/h. Not confirmed on lightning.ai | [aicreditmart](https://aicreditmart.com/ai-credits-providers/lightning-ai-free-plan-22-gpu-hours-month-guide-2026/), [usagepricing](https://www.usagepricing.com/blueprint/activity/lightning-ai-2026-09-21-gpu-rate-card-reprice), [Lightning billing FAQ](https://lightning.ai/docs/platform/overview/faq/billing.md) | 2026-12-01 |
+| Unsloth: Gemma 4 E2B needs ~8 GB VRAM; official free Kaggle notebook is only for 31B, E2B is Colab-only officially; community E2B fine-tunes report Kaggle T4 | [Unsloth Gemma 4 guide](https://unsloth.ai/docs/models/gemma-4/train), [Unsloth notebooks](https://unsloth.ai/docs/get-started/unsloth-notebooks), [HF blog Hindi E2B](https://huggingface.co/blog/pankajpandey-dev/train-gemma-with-hindi) | 2026-12-01 |
+
 ## Android
 | Fact | Source | Checked |
 |---|---|---|
