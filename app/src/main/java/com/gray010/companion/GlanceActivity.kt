@@ -34,6 +34,7 @@ class GlanceActivity : ComponentActivity() {
 
     private var state by mutableStateOf(CatchUpState(null, null, emptyList(), emptyList(), false))
     private var tab by mutableStateOf(Tab.All)
+    private var name by mutableStateOf("Boo")
     private var reply by mutableStateOf<Reply?>(null)
     private var lastCommand = ""
     private var pendingWidget: Pair<String, Int>? = null // (package, widget id) while he approves/configures it
@@ -53,7 +54,6 @@ class GlanceActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         fromIntent(intent)
         feed.attachWidgets()
-        val name = prefs.getString("name", "Boo") ?: "Boo"
         setContent {
             Box(Modifier.fillMaxSize().background(SheetBg)) {
                 CatchUp(
@@ -67,6 +67,7 @@ class GlanceActivity : ComponentActivity() {
                     ),
                     Modifier.statusBarsPadding().navigationBarsPadding().imePadding().fillMaxSize(),
                     handle = false,
+                    settings = { startActivity(Intent(this@GlanceActivity, SettingsActivity::class.java)) },
                 )
             }
             LaunchedEffect(reply) {
@@ -92,6 +93,7 @@ class GlanceActivity : ComponentActivity() {
         super.onResume()
         BooNotifications.instance?.refreshFloater() // he may have just granted "Appear on top"
         feed.refreshNext()
+        name = prefs.getString("name", "Boo") ?: "Boo" // he may have renamed him in Settings
         state = load()
         // Widgets may deliver their content a moment after the host starts listening; read again once.
         window.decorView.postDelayed({ if (!isFinishing) state = load() }, 1500)

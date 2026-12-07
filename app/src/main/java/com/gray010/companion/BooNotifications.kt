@@ -39,9 +39,9 @@ class BooNotifications : NotificationListenerService() {
         floater?.redock()
     }
 
-    /** Shows or hides the floater to match the "Appear on top" permission, and updates its badge. */
+    /** Shows or hides the floater to match his Settings switch (off by default) and "Appear on top", and updates its badge. */
     fun refreshFloater() {
-        if (!Settings.canDrawOverlays(this)) { floater?.hide(); floater = null; return }
+        if (!prefs.getBoolean("floater", false) || !Settings.canDrawOverlays(this)) { floater?.hide(); floater = null; return }
         val f = floater ?: run {
             // An overlay needs a window context; a plain service context isn't a visual one.
             val display = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)

@@ -71,22 +71,9 @@ class Feed(private val ctx: Context, private val start: (Intent) -> Boolean, pri
     fun load(addKite: (() -> Unit)? = null): CatchUpState {
         val now = System.currentTimeMillis()
         val cleared = prefs.getLong("clearedAt", 0)
-        val setup = mutableListOf<Setup>()
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        val me = ComponentName(ctx, BooNotifications::class.java)
-        if (!nm.isNotificationListenerAccessGranted(me)) setup += Setup(
-            "Let me read notifications", "WhatsApp, Kite, Amazon and co. Nothing leaves the phone. Blocked? App info › ⋮ › Allow restricted settings.", false,
-        ) { start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, me.flattenToString())) }
-        if (!Settings.canDrawOverlays(ctx)) setup += Setup(
-            "Let me float on your screen", "So you can tap me from any app.", true,
-        ) { start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))) }
+        val floater = prefs.getBoolean("floater", false)
+        val setup = permissions(ctx, start).filter { (row, on) -> !on && (floater || row.title != OVERLAY) }.map { it.first }
         val eyes = BooEyes.on(ctx)
-        if (!eyes) setup += Setup(
-            "Let me read your screen", "So I know what you're up to. Banking apps start off, passwords never. Blocked? App info › ⋮ › Allow restricted settings.", true,
-        ) { start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } // the per-service page isn't public API; he taps Installed apps › Companion
-        if (!usageAccess()) setup += Setup(
-            "Let me see which apps you open", "So I can line up the next one. Stays on the phone.", true,
-        ) { if (!start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${ctx.packageName}")))) start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
 
         val waiting = BooNotifications.instance?.updates().orEmpty().filter { it.postTime > cleared && it.key !in gone }
         val bySection = waiting.groupBy { sectionOf(it.packageName) }
@@ -172,11 +159,8 @@ class Feed(private val ctx: Context, private val start: (Intent) -> Boolean, pri
 
     // ---- apps he's about to open (Usage access) ----
 
-    private fun usageAccess() = ctx.getSystemService(AppOpsManager::class.java)
-        .unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, ctx.applicationInfo.uid, ctx.packageName) == AppOpsManager.MODE_ALLOWED
-
     private fun nextApps(): List<NextApp> {
-        if (!usageAccess()) return emptyList()
+        if (!usageAccess(ctx)) return emptyList()
         val now = System.currentTimeMillis()
         val events = ctx.getSystemService(UsageStatsManager::class.java).queryEvents(now - 14 * 86_400_000L, now)
         val opens = ArrayList<Pair<String, Instant>>()
@@ -310,6 +294,30 @@ class Feed(private val ctx: Context, private val start: (Intent) -> Boolean, pri
     companion object {
         const val KITE = Seen.KITE
         const val AMAZON = "in.amazon.mShop.android.shopping"
+        private const val OVERLAY = "Let me float on your screen"
+
+        /** Every permission Boo uses, with whether it's granted. Settings lists them all; the catch-up shows the missing ones. */
+        fun permissions(ctx: Context, start: (Intent) -> Boolean): List<Pair<Setup, Boolean>> {
+            val me = ComponentName(ctx, BooNotifications::class.java)
+            val pkg = Uri.parse("package:${ctx.packageName}")
+            return listOf(
+                Setup("Let me read notifications", "WhatsApp, Kite, Amazon and co. Nothing leaves the phone. Blocked? App info › ⋮ › Allow restricted settings.", false) {
+                    start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, me.flattenToString()))
+                } to ctx.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(me),
+                Setup(OVERLAY, "For the floater on the screen edge.", true) {
+                    start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg))
+                } to Settings.canDrawOverlays(ctx),
+                Setup("Let me read your screen", "So I know what you're up to. Banking apps start off, passwords never. Blocked? App info › ⋮ › Allow restricted settings.", true) {
+                    start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) // the per-service page isn't public API; he taps Installed apps › Companion
+                } to BooEyes.on(ctx),
+                Setup("Let me see which apps you open", "So I can line up the next one. Stays on the phone.", true) {
+                    if (!start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, pkg))) start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                } to usageAccess(ctx),
+            )
+        }
+
+        private fun usageAccess(ctx: Context) = ctx.getSystemService(AppOpsManager::class.java)
+            .unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, ctx.applicationInfo.uid, ctx.packageName) == AppOpsManager.MODE_ALLOWED
     }
 }
 

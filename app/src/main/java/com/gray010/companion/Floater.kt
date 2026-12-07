@@ -44,7 +44,7 @@ class Floater(ctx: Context) : View(ctx) {
         set(v) {
             val was = tucked
             field = v
-            contentDescription = if (v == 0) "${name()}. Tap to catch up. Fling to the edge to tuck away." else "${name()}, $v new. Tap to catch up."
+            contentDescription = if (v == 0) "${name()}. Fling to the edge to tuck away." else "${name()}, $v new."
             invalidate()
             if (isAttachedToWindow && !dragging && (was != tucked || stashed)) slide() // stashed: just brighten the sliver
         }

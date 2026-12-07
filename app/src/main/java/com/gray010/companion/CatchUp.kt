@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.animation.animateContentSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -169,11 +170,12 @@ fun CatchUp(
     state: CatchUpState, tab: Tab, onTab: (Tab) -> Unit, reply: Reply?, booName: String, actions: CatchUpActions, modifier: Modifier = Modifier,
     handle: Boolean = true, // the sheet's drag handle; the app screen and the HUD have none
     expand: (() -> Unit)? = null, // the HUD's "open the full app" button
+    settings: (() -> Unit)? = null, // the app screen's gear
 ) {
     Column(modifier) {
         if (handle) Box(Modifier.padding(top = 10.dp, bottom = 6.dp).align(Alignment.CenterHorizontally).size(36.dp, 4.dp).background(Handle, RoundedCornerShape(2.dp)))
         else Spacer(Modifier.height(8.dp))
-        Header(state, booName, actions.clear, expand)
+        Header(state, booName, actions.clear, expand, settings)
         Tabs(tab, onTab)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 8.dp)) { body(state, tab, actions) }
         Ask(booName, reply, actions)
@@ -181,7 +183,7 @@ fun CatchUp(
 }
 
 @Composable
-private fun Header(state: CatchUpState, booName: String, clear: () -> Unit, expand: (() -> Unit)?) {
+private fun Header(state: CatchUpState, booName: String, clear: () -> Unit, expand: (() -> Unit)?, settings: (() -> Unit)?) {
     Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Face(40.dp)
         Spacer(Modifier.width(12.dp))
@@ -205,6 +207,14 @@ private fun Header(state: CatchUpState, booName: String, clear: () -> Unit, expa
                     .clickable(onClickLabel = "Open $booName's app", onClick = open).height(36.dp).padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) { Text("Open", style = type(14.sp, 600)) }
+        }
+        settings?.let { open ->
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, TileEdge, RoundedCornerShape(12.dp)).background(TileBg)
+                    .clickable(onClickLabel = "Open settings", role = Role.Button, onClick = open),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Fg, modifier = Modifier.size(20.dp)) }
         }
     }
 }
